@@ -45,6 +45,7 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [lastRefresh, setLastRefresh] = useState("");
   const [streamStatus, setStreamStatus] = useState("CONNECTING");
+  const [liveTick, setLiveTick] = useState<{ mid: number; bid: number; ask: number; dayDiffPercent: number; timestamp: string } | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -77,6 +78,14 @@ export default function Home() {
     connection.on("ReceiveTick", (tick: any) => {
       if (!active || tick?.symbol !== "XAUUSD" || !Number.isFinite(Number(tick.mid))) return;
       const price = Number(tick.mid);
+      const receivedAt = tick.timestamp || new Date().toISOString();
+      setLiveTick({
+        mid: price,
+        bid: Number(tick.bid),
+        ask: Number(tick.ask),
+        dayDiffPercent: Number(tick.dayDiffPercent ?? 0),
+        timestamp: receivedAt
+      });
       setMarket(current => current ? {
         ...current,
         price,
@@ -85,11 +94,12 @@ export default function Home() {
         spread: Number(tick.spread),
         change: price * Number(tick.dayDiffPercent ?? current.changePercent) / 100,
         changePercent: Number(tick.dayDiffPercent ?? current.changePercent),
-        updatedAt: tick.timestamp || new Date().toISOString(),
+        updatedAt: receivedAt,
         quoteAgeSeconds: 0,
         marketState: "open",
         source: tick.source ? `Biquote · ${tick.source}` : "Biquote MT5 market feed"
       } : current);
+      setStreamStatus("LIVE");
       setLastRefresh(new Date().toLocaleTimeString());
       setError("");
     });
@@ -104,7 +114,7 @@ export default function Home() {
       try {
         await subscribe();
         await refresh();
-        setStreamStatus("LIVE");
+        setStreamStatus("CONNECTED · WAITING TICK");
       } catch {
         setStreamStatus("DISCONNECTED");
       }
@@ -115,7 +125,7 @@ export default function Home() {
       .then(async () => {
         if (!active) return;
         await subscribe();
-        setStreamStatus("LIVE");
+        setStreamStatus("CONNECTED · WAITING TICK");
       })
       .catch(() => {
         if (active) {
@@ -134,7 +144,10 @@ export default function Home() {
     };
   }, [refresh]);
 
-  const trend = market?.changePercent ?? 0;
+  const shownPrice = liveTick?.mid ?? market?.price;
+  const shownBid = liveTick?.bid ?? market?.bid;
+  const shownAsk = liveTick?.ask ?? market?.ask;
+  const trend = liveTick?.dayDiffPercent ?? market?.changePercent ?? 0;
   const signalTone = market?.signal === "BUY" ? "buy" : market?.signal === "SELL" ? "sell" : "wait";
   const updated = useMemo(() => market ? new Date(market.updatedAt).toLocaleTimeString() : "—", [market]);
 
@@ -153,7 +166,7 @@ export default function Home() {
     {error && <div className="error-banner"><CircleDot size={16} /> {error} <button onClick={refresh}>Retry</button></div>}
 
     <section className="stats-grid">
-      <article className="panel price-panel"><div className="panel-label">GOLD SPOT PRICE <span className="muted">XAU / USD</span></div><div className="price-line"><strong>{market ? money(market.price) : loading ? "Loading..." : "Unavailable"}</strong><span className={trend >= 0 ? "positive" : "negative"}>{trend >= 0 ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />}{market ? `${trend >= 0 ? "+" : ""}${trend.toFixed(2)}%` : "—"}</span></div><div className="price-foot"><span>USD per troy ounce · Bid {money(market?.bid)} / Ask {money(market?.ask)}</span><span>{market ? `Updated ${updated}` : "Waiting for feed"}</span></div></article>
+      <article className="panel price-panel"><div className="panel-label">GOLD SPOT PRICE <span className="muted">XAU / USD</span></div><div className="price-line"><strong>{shownPrice != null ? money(shownPrice) : loading ? "Loading..." : "Unavailable"}</strong><span className={trend >= 0 ? "positive" : "negative"}>{trend >= 0 ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />}{market ? `${trend >= 0 ? "+" : ""}${trend.toFixed(2)}%` : "—"}</span></div><div className="price-foot"><span>USD per troy ounce · Bid {money(shownBid)} / Ask {money(shownAsk)}</span><span>{liveTick ? `Tick ${new Date(liveTick.timestamp).toLocaleTimeString()}` : market ? `Updated ${updated}` : "Waiting for feed"}</span></div></article>
       <article className="panel signal-panel"><div className="panel-label">CURRENT SIGNAL <span className="muted">5M ANALYSIS</span></div><div className={`signal-value ${signalTone}`}>{market?.signal ?? "—"}</div><div className="signal-foot"><span>{market?.signal === "WAIT" ? "No confirmed setup" : market ? "Technical conditions aligned" : "Awaiting analysis"}</span><span className="signal-icon"><Signal size={19} /></span></div></article>
       <article className="panel confidence-panel"><div className="panel-label">SETUP STRENGTH <span className="muted">RULE SCORE</span></div><div className="confidence-number">{market?.confidence ?? "—"}<small>{market ? "%" : ""}</small></div><div className="meter"><i style={{ width: `${market?.confidence ?? 0}%` }} /></div><div className="price-foot"><span>Indicator agreement</span><span>{market?.confidence ? "Calculated" : "No setup"}</span></div></article>
     </section>
