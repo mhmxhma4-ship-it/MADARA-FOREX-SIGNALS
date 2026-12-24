@@ -13,6 +13,25 @@ type Market = {
   candles: Candle[]; updatedAt: string; source: string; bid?: number; ask?: number; spread?: number; quoteAgeSeconds?: number; marketState?: string;
 };
 
+function evaluateLiveSignal(market: Market, price: number) {
+  const { ema9, ema21, ema50, rsi14 } = market.indicators;
+  const bullish = ema9 > ema21 && price > ema50 && rsi14 >= 52 && rsi14 < 72;
+  const bearish = ema9 < ema21 && price < ema50 && rsi14 <= 48 && rsi14 > 28;
+  const signal: Market["signal"] = bullish ? "BUY" : bearish ? "SELL" : "WAIT";
+  const confidence = signal === "WAIT" ? 0 : Math.min(92, Math.round(58 + Math.abs(rsi14 - 50) * 0.8 + 5));
+  const risk = Math.max(price * 0.0015, Math.abs(market.levels.resistance - market.levels.support) * 0.8);
+  return {
+    signal,
+    confidence,
+    levels: {
+      ...market.levels,
+      entry: signal === "WAIT" ? null : price,
+      stopLoss: signal === "BUY" ? price - risk : signal === "SELL" ? price + risk : null,
+      takeProfit: signal === "BUY" ? price + risk * 1.5 : signal === "SELL" ? price - risk * 1.5 : null
+    }
+  };
+}
+
 function money(value: number | null | undefined) {
   return value == null ? "—" : value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
@@ -88,6 +107,7 @@ export default function Home() {
       });
       setMarket(current => current ? {
         ...current,
+        ...evaluateLiveSignal(current, price),
         price,
         bid: Number(tick.bid),
         ask: Number(tick.ask),
