@@ -1,0 +1,117 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Activity, ArrowDownRight, ArrowUpRight, Bell, CandlestickChart, CircleDot, Clock3, Gauge, RefreshCw, ShieldCheck, Signal, TrendingUp, Wifi } from "lucide-react";
+
+type Candle = { time: number; open: number; high: number; low: number; close: number };
+type Market = {
+  symbol: string; price: number; change: number; changePercent: number;
+  signal: "BUY" | "SELL" | "WAIT"; confidence: number;
+  indicators: { ema9: number; ema21: number; ema50: number; rsi14: number };
+  levels: { support: number; resistance: number; entry: number | null; stopLoss: number | null; takeProfit: number | null };
+  candles: Candle[]; updatedAt: string; source: string;
+};
+
+function money(value: number | null | undefined) {
+  return value == null ? "—" : value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function GoldChart({ candles }: { candles: Candle[] }) {
+  const width = 900, height = 300, pad = 12;
+  const min = Math.min(...candles.map(c => c.low));
+  const max = Math.max(...candles.map(c => c.high));
+  const span = max - min || 1;
+  const slot = (width - pad * 2) / Math.max(candles.length, 1);
+  return <svg viewBox={`0 0 ${width} ${height}`} className="chart" role="img" aria-label="XAUUSD five minute candlestick chart">
+    {[0, 1, 2, 3].map(i => <line key={i} x1={0} x2={width} y1={pad + i * (height - pad * 2) / 3} y2={pad + i * (height - pad * 2) / 3} className="gridline" />)}
+    {candles.map((c, i) => {
+      const x = pad + i * slot + slot / 2;
+      const y = (v: number) => height - pad - ((v - min) / span) * (height - pad * 2);
+      const up = c.close >= c.open;
+      const top = Math.min(y(c.open), y(c.close));
+      const body = Math.max(2, Math.abs(y(c.open) - y(c.close)));
+      return <g key={c.time} className={up ? "candle-up" : "candle-down"}>
+        <line x1={x} x2={x} y1={y(c.high)} y2={y(c.low)} stroke="currentColor" strokeWidth="1.5" />
+        <rect x={x - Math.max(2, slot * .29)} y={top} width={Math.max(3, slot * .58)} height={body} rx="1" fill="currentColor" />
+      </g>;
+    })}
+  </svg>;
+}
+
+export default function Home() {
+  const [market, setMarket] = useState<Market | null>(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [lastRefresh, setLastRefresh] = useState("");
+
+  const refresh = useCallback(async () => {
+    try {
+      const response = await fetch("/api/market", { cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Market feed unavailable");
+      setMarket(data);
+      setError("");
+      setLastRefresh(new Date().toLocaleTimeString());
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Market feed unavailable");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    refresh();
+    const timer = setInterval(refresh, 30000);
+    return () => clearInterval(timer);
+  }, [refresh]);
+
+  const trend = market?.changePercent ?? 0;
+  const signalTone = market?.signal === "BUY" ? "buy" : market?.signal === "SELL" ? "sell" : "wait";
+  const updated = useMemo(() => market ? new Date(market.updatedAt).toLocaleTimeString() : "—", [market]);
+
+  return <main className="shell">
+    <header className="topbar">
+      <a className="brand" href="#"><span className="brand-mark">M</span><span>MADARA<span className="gold-text"> GOLD</span><small>PRECISION MARKET INTELLIGENCE</small></span></a>
+      <div className="top-right"><span className="market-status"><i /> MARKET FEED</span><button className="icon-btn" onClick={refresh} aria-label="Refresh market"><RefreshCw size={17} /></button><div className="avatar">MG</div></div>
+    </header>
+
+    <section className="hero">
+      <div><div className="eyebrow"><span className="eyebrow-line" /> GOLD MARKET TERMINAL <span className="live-pill"><i /> LIVE</span></div>
+        <h1>Gold, in <em>focus.</em></h1><p>Real-time XAUUSD monitoring and rule-based technical signals.</p></div>
+      <div className="hero-meta"><span><Clock3 size={14} /> AUTO REFRESH · 30 SEC</span><span><Wifi size={14} /> {lastRefresh ? `UPDATED ${lastRefresh}` : "CONNECTING..."}</span></div>
+    </section>
+
+    {error && <div className="error-banner"><CircleDot size={16} /> {error} <button onClick={refresh}>Retry</button></div>}
+
+    <section className="stats-grid">
+      <article className="panel price-panel"><div className="panel-label">GOLD SPOT PRICE <span className="muted">XAU / USD</span></div><div className="price-line"><strong>{market ? money(market.price) : loading ? "Loading..." : "Unavailable"}</strong><span className={trend >= 0 ? "positive" : "negative"}>{trend >= 0 ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />}{market ? `${trend >= 0 ? "+" : ""}${trend.toFixed(2)}%` : "—"}</span></div><div className="price-foot"><span>USD per troy ounce</span><span>{market ? `Updated ${updated}` : "Waiting for feed"}</span></div></article>
+      <article className="panel signal-panel"><div className="panel-label">CURRENT SIGNAL <span className="muted">5M ANALYSIS</span></div><div className={`signal-value ${signalTone}`}>{market?.signal ?? "—"}</div><div className="signal-foot"><span>{market?.signal === "WAIT" ? "No confirmed setup" : market ? "Technical conditions aligned" : "Awaiting analysis"}</span><span className="signal-icon"><Signal size={19} /></span></div></article>
+      <article className="panel confidence-panel"><div className="panel-label">SETUP STRENGTH <span className="muted">RULE SCORE</span></div><div className="confidence-number">{market?.confidence ?? "—"}<small>{market ? "%" : ""}</small></div><div className="meter"><i style={{ width: `${market?.confidence ?? 0}%` }} /></div><div className="price-foot"><span>Indicator agreement</span><span>{market?.confidence ? "Calculated" : "No setup"}</span></div></article>
+    </section>
+
+    <section className="content-grid">
+      <article className="panel chart-panel"><div className="section-head"><div><div className="panel-label">PRICE ACTION</div><h2>XAUUSD <span>· 5 MIN</span></h2></div><div className="chart-tag"><CandlestickChart size={15} /> CANDLESTICK</div></div>
+        {market?.candles?.length ? <GoldChart candles={market.candles} /> : <div className="chart-empty">{loading ? "Connecting to gold market feed..." : "Chart data is temporarily unavailable."}</div>}
+        <div className="chart-axis"><span>EARLIER</span><span>5M CANDLES</span><span>LATEST</span></div>
+      </article>
+      <article className="panel levels-panel"><div className="panel-label">TRADE PLAN <span className="muted">INDICATIVE LEVELS</span></div><div className="levels-list">
+        <div><span>ENTRY PRICE</span><strong>{money(market?.levels.entry)}</strong></div>
+        <div><span>STOP LOSS</span><strong className="negative">{money(market?.levels.stopLoss)}</strong></div>
+        <div><span>TAKE PROFIT</span><strong className="positive">{money(market?.levels.takeProfit)}</strong></div>
+        <div><span>SUPPORT</span><strong>{money(market?.levels.support)}</strong></div>
+        <div><span>RESISTANCE</span><strong>{money(market?.levels.resistance)}</strong></div>
+      </div><div className="risk-note"><ShieldCheck size={16} /> Levels are algorithmic estimates, not guaranteed outcomes.</div></article>
+    </section>
+
+    <section className="panel indicators-panel"><div className="section-head"><div><div className="panel-label">TECHNICAL INDICATORS</div><h2>Market conditions</h2></div><span className="chart-tag"><Activity size={15} /> LIVE CALCULATION</span></div>
+      <div className="indicator-grid">
+        <div className="indicator"><span>EMA 9</span><strong>{money(market?.indicators.ema9)}</strong><small>Short trend</small></div>
+        <div className="indicator"><span>EMA 21</span><strong>{money(market?.indicators.ema21)}</strong><small>Medium trend</small></div>
+        <div className="indicator"><span>EMA 50</span><strong>{money(market?.indicators.ema50)}</strong><small>Trend filter</small></div>
+        <div className="indicator"><span>RSI 14</span><strong>{market ? market.indicators.rsi14.toFixed(1) : "—"}</strong><small>{market ? market.indicators.rsi14 > 70 ? "Overbought" : market.indicators.rsi14 < 30 ? "Oversold" : "Neutral zone" : "Momentum"}</small></div>
+      </div>
+    </section>
+
+    <footer><span><b>MADARA GOLD</b> · XAUUSD ONLY</span><span><Gauge size={13} /> {market?.source ?? "Market data source pending"}</span><span>FOR INFORMATIONAL USE · NOT FINANCIAL ADVICE</span></footer>
+  </main>;
+}
