@@ -14,9 +14,10 @@ Biquote documents a 15,000 REST requests/minute/IP anonymous quota. Its SignalR 
 ## Dashboard
 - XAUUSD bid, ask and mid price
 - Five-minute candlestick chart
-- EMA 9 / EMA 21 / EMA 50 and RSI 14
-- Rule-based BUY / SELL / WAIT signal
-- Indicative entry, stop-loss, take-profit, support and resistance levels
+- Multi-timeframe confirmation: 5M entry conditions, 15M trend, and 1H EMA 21/50 direction
+- EMA 9 / EMA 21 / EMA 50, RSI 14 and ATR 14
+- Rule-based BUY / SELL / WAIT signal; BUY/SELL require matching 15M and 1H direction
+- Indicative entry, ATR-based stop-loss, three take-profit targets (1R, 1.5R, 2R), support and resistance
 - Responsive black-and-gold interface
 
 ## Run locally
@@ -29,4 +30,4 @@ npm run dev
 Import this repository into Vercel. No environment variables are required for the public Biquote read feed.
 
 ## Important
-Signals and levels are educational technical-analysis outputs, not investment advice or guaranteed trade outcomes. A live price stream does not guarantee profitable or timely signals. Verify every quote, spread and trade setup with your broker before making decisions.
+Signals and levels are educational technical-analysis outputs, not investment advice or guaranteed trade outcomes. A live price stream does not guarantee profitable or timely signals. Multi-timeframe confirmation can reduce signal frequency and may still lag or produce false signals. News filtering, persistent trade journaling, and historical backtesting are not implemented yet. Verify every quote, spread and trade setup with your broker before making decisions.
