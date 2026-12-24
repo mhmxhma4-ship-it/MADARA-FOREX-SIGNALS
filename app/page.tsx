@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Activity, ArrowDownRight, ArrowUpRight, Bell, CandlestickChart, CircleDot, Clock3, Gauge, RefreshCw, ShieldCheck, Signal, TrendingUp, Wifi } from "lucide-react";
+import { Activity, ArrowDownRight, ArrowUpRight, CandlestickChart, CircleDot, Clock3, Gauge, RefreshCw, ShieldCheck, Signal, Wifi } from "lucide-react";
+import { HubConnectionBuilder, LogLevel } from "@microsoft/signalr";
 
 type Candle = { time: number; open: number; high: number; low: number; close: number };
 type Market = {
@@ -9,7 +10,7 @@ type Market = {
   signal: "BUY" | "SELL" | "WAIT"; confidence: number;
   indicators: { ema9: number; ema21: number; ema50: number; rsi14: number };
   levels: { support: number; resistance: number; entry: number | null; stopLoss: number | null; takeProfit: number | null };
-  candles: Candle[]; updatedAt: string; source: string;
+  candles: Candle[]; updatedAt: string; source: string; bid?: number; ask?: number; spread?: number; quoteAgeSeconds?: number; marketState?: string;
 };
 
 function money(value: number | null | undefined) {
@@ -43,6 +44,7 @@ export default function Home() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [lastRefresh, setLastRefresh] = useState("");
+  const [streamStatus, setStreamStatus] = useState("CONNECTING");
 
   const refresh = useCallback(async () => {
     try {
@@ -60,9 +62,76 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
+    let active = true;
+    const connection = new HubConnectionBuilder()
+      .withUrl("https://biquote.io/hubs/tick")
+      .withAutomaticReconnect()
+      .configureLogging(LogLevel.Warning)
+      .build();
+
+    const subscribe = async () => {
+      await connection.invoke("Subscribe", ["XAUUSD"]);
+      await connection.invoke("SubscribeCandles", ["XAUUSD"], "5m");
+    };
+
+    connection.on("ReceiveTick", (tick: any) => {
+      if (!active || tick?.symbol !== "XAUUSD" || !Number.isFinite(Number(tick.mid))) return;
+      const price = Number(tick.mid);
+      setMarket(current => current ? {
+        ...current,
+        price,
+        bid: Number(tick.bid),
+        ask: Number(tick.ask),
+        spread: Number(tick.spread),
+        change: price * Number(tick.dayDiffPercent ?? current.changePercent) / 100,
+        changePercent: Number(tick.dayDiffPercent ?? current.changePercent),
+        updatedAt: tick.timestamp || new Date().toISOString(),
+        quoteAgeSeconds: 0,
+        marketState: "open",
+        source: tick.source ? `Biquote · ${tick.source}` : "Biquote MT5 market feed"
+      } : current);
+      setLastRefresh(new Date().toLocaleTimeString());
+      setError("");
+    });
+
+    connection.on("ReceiveCandle", (candle: any) => {
+      if (active && candle?.symbol === "XAUUSD" && candle?.interval === "5m") refresh();
+    });
+
+    connection.onreconnected(async () => {
+      if (!active) return;
+      setStreamStatus("RECONNECTING");
+      try {
+        await subscribe();
+        await refresh();
+        setStreamStatus("LIVE");
+      } catch {
+        setStreamStatus("DISCONNECTED");
+      }
+    });
+
     refresh();
-    const timer = setInterval(refresh, 30000);
-    return () => clearInterval(timer);
+    connection.start()
+      .then(async () => {
+        if (!active) return;
+        await subscribe();
+        setStreamStatus("LIVE");
+      })
+      .catch(() => {
+        if (active) {
+          setStreamStatus("DISCONNECTED");
+          setError("Nuk u lidh dot me transmetimin live te Biquote.");
+        }
+      });
+
+    connection.onclose(() => {
+      if (active) setStreamStatus("DISCONNECTED");
+    });
+
+    return () => {
+      active = false;
+      connection.stop();
+    };
   }, [refresh]);
 
   const trend = market?.changePercent ?? 0;
@@ -72,19 +141,19 @@ export default function Home() {
   return <main className="shell">
     <header className="topbar">
       <a className="brand" href="#"><span className="brand-mark">M</span><span>MADARA<span className="gold-text"> GOLD</span><small>PRECISION MARKET INTELLIGENCE</small></span></a>
-      <div className="top-right"><span className="market-status"><i /> MARKET FEED</span><button className="icon-btn" onClick={refresh} aria-label="Refresh market"><RefreshCw size={17} /></button><div className="avatar">MG</div></div>
+      <div className="top-right"><span className="market-status"><i /> {streamStatus === "LIVE" ? "BIQUOTE LIVE" : streamStatus}</span><button className="icon-btn" onClick={refresh} aria-label="Refresh market"><RefreshCw size={17} /></button><div className="avatar">MG</div></div>
     </header>
 
     <section className="hero">
       <div><div className="eyebrow"><span className="eyebrow-line" /> GOLD MARKET TERMINAL <span className="live-pill"><i /> LIVE</span></div>
         <h1>Gold, in <em>focus.</em></h1><p>Real-time XAUUSD monitoring and rule-based technical signals.</p></div>
-      <div className="hero-meta"><span><Clock3 size={14} /> AUTO REFRESH · 30 SEC</span><span><Wifi size={14} /> {lastRefresh ? `UPDATED ${lastRefresh}` : "CONNECTING..."}</span></div>
+      <div className="hero-meta"><span><Clock3 size={14} /> LIVE STREAM · WEBSOCKET</span><span><Wifi size={14} /> {lastRefresh ? `UPDATED ${lastRefresh}` : "CONNECTING..."}</span></div>
     </section>
 
     {error && <div className="error-banner"><CircleDot size={16} /> {error} <button onClick={refresh}>Retry</button></div>}
 
     <section className="stats-grid">
-      <article className="panel price-panel"><div className="panel-label">GOLD SPOT PRICE <span className="muted">XAU / USD</span></div><div className="price-line"><strong>{market ? money(market.price) : loading ? "Loading..." : "Unavailable"}</strong><span className={trend >= 0 ? "positive" : "negative"}>{trend >= 0 ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />}{market ? `${trend >= 0 ? "+" : ""}${trend.toFixed(2)}%` : "—"}</span></div><div className="price-foot"><span>USD per troy ounce</span><span>{market ? `Updated ${updated}` : "Waiting for feed"}</span></div></article>
+      <article className="panel price-panel"><div className="panel-label">GOLD SPOT PRICE <span className="muted">XAU / USD</span></div><div className="price-line"><strong>{market ? money(market.price) : loading ? "Loading..." : "Unavailable"}</strong><span className={trend >= 0 ? "positive" : "negative"}>{trend >= 0 ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />}{market ? `${trend >= 0 ? "+" : ""}${trend.toFixed(2)}%` : "—"}</span></div><div className="price-foot"><span>USD per troy ounce · Bid {money(market?.bid)} / Ask {money(market?.ask)}</span><span>{market ? `Updated ${updated}` : "Waiting for feed"}</span></div></article>
       <article className="panel signal-panel"><div className="panel-label">CURRENT SIGNAL <span className="muted">5M ANALYSIS</span></div><div className={`signal-value ${signalTone}`}>{market?.signal ?? "—"}</div><div className="signal-foot"><span>{market?.signal === "WAIT" ? "No confirmed setup" : market ? "Technical conditions aligned" : "Awaiting analysis"}</span><span className="signal-icon"><Signal size={19} /></span></div></article>
       <article className="panel confidence-panel"><div className="panel-label">SETUP STRENGTH <span className="muted">RULE SCORE</span></div><div className="confidence-number">{market?.confidence ?? "—"}<small>{market ? "%" : ""}</small></div><div className="meter"><i style={{ width: `${market?.confidence ?? 0}%` }} /></div><div className="price-foot"><span>Indicator agreement</span><span>{market?.confidence ? "Calculated" : "No setup"}</span></div></article>
     </section>
@@ -112,6 +181,6 @@ export default function Home() {
       </div>
     </section>
 
-    <footer><span><b>MADARA GOLD</b> · XAUUSD ONLY</span><span><Gauge size={13} /> {market?.source ?? "Market data source pending"}</span><span>FOR INFORMATIONAL USE · NOT FINANCIAL ADVICE</span></footer>
+    <footer><span><b>MADARA GOLD</b> · XAUUSD ONLY</span><span><Gauge size={13} /> {market?.source ?? "Biquote feed connecting"}</span><span>FOR INFORMATIONAL USE · NOT FINANCIAL ADVICE</span></footer>
   </main>;
 }
