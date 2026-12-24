@@ -8,18 +8,26 @@ type Candle = { time: number; open: number; high: number; low: number; close: nu
 type Market = {
   symbol: string; price: number; change: number; changePercent: number;
   signal: "BUY" | "SELL" | "WAIT"; confidence: number;
-  indicators: { ema9: number; ema21: number; ema50: number; rsi14: number };
+  indicators: { ema9: number; ema21: number; ema50: number; rsi14: number; atr14: number };
   levels: { support: number; resistance: number; entry: number | null; stopLoss: number | null; takeProfit: number | null };
   candles: Candle[]; updatedAt: string; source: string; bid?: number; ask?: number; spread?: number; quoteAgeSeconds?: number; marketState?: string;
 };
 
-function evaluateLiveSignal(market: Market, price: number) {
-  const { ema9, ema21, ema50, rsi14 } = market.indicators;
-  const bullish = ema9 > ema21 && price > ema50 && rsi14 >= 52 && rsi14 < 72;
-  const bearish = ema9 < ema21 && price < ema50 && rsi14 <= 48 && rsi14 > 28;
+function evaluateLiveSignal(market: Market, price: number, bid: number, ask: number) {
+  const { ema9, ema21, ema50, rsi14, atr14 } = market.indicators;
+  const spread = Number.isFinite(bid) && Number.isFinite(ask) ? ask - bid : market.spread ?? 0;
+  const spreadTooHigh = atr14 > 0 && spread > atr14 * 0.2;
+  const bullish = !spreadTooHigh && ema9 > ema21 && price > ema50 && rsi14 >= 52 && rsi14 < 70;
+  const bearish = !spreadTooHigh && ema9 < ema21 && price < ema50 && rsi14 <= 48 && rsi14 > 30;
   const signal: Market["signal"] = bullish ? "BUY" : bearish ? "SELL" : "WAIT";
-  const confidence = signal === "WAIT" ? 0 : Math.min(92, Math.round(58 + Math.abs(rsi14 - 50) * 0.8 + 5));
-  const risk = Math.max(price * 0.0015, Math.abs(market.levels.resistance - market.levels.support) * 0.8);
+  const confidence = signal === "WAIT" ? 0 : Math.min(90, Math.round(60 + Math.min(20, Math.abs(ema9 - ema21) / Math.max(atr14, 0.01) * 5) + Math.abs(rsi14 - 50) * 0.4));
+
+  // Keep the original trade plan stable while the same setup remains active.
+  if (signal !== "WAIT" && signal === market.signal && market.levels.entry != null) {
+    return { signal, confidence, levels: market.levels };
+  }
+
+  const risk = Math.max(atr14 * 1.5, spread * 3);
   return {
     signal,
     confidence,
@@ -27,7 +35,7 @@ function evaluateLiveSignal(market: Market, price: number) {
       ...market.levels,
       entry: signal === "WAIT" ? null : price,
       stopLoss: signal === "BUY" ? price - risk : signal === "SELL" ? price + risk : null,
-      takeProfit: signal === "BUY" ? price + risk * 1.5 : signal === "SELL" ? price - risk * 1.5 : null
+      takeProfit: signal === "BUY" ? price + risk * 2 : signal === "SELL" ? price - risk * 2 : null
     }
   };
 }
@@ -97,21 +105,19 @@ export default function Home() {
     connection.on("ReceiveTick", (tick: any) => {
       if (!active || tick?.symbol !== "XAUUSD" || !Number.isFinite(Number(tick.mid))) return;
       const price = Number(tick.mid);
+      const bid = Number(tick.bid);
+      const ask = Number(tick.ask);
       const receivedAt = tick.timestamp || new Date().toISOString();
       setLiveTick({
-        mid: price,
-        bid: Number(tick.bid),
-        ask: Number(tick.ask),
+        mid: price, bid, ask,
         dayDiffPercent: Number(tick.dayDiffPercent ?? 0),
         timestamp: receivedAt
       });
       setMarket(current => current ? {
         ...current,
-        ...evaluateLiveSignal(current, price),
-        price,
-        bid: Number(tick.bid),
-        ask: Number(tick.ask),
-        spread: Number(tick.spread),
+        ...evaluateLiveSignal(current, price, bid, ask),
+        price, bid, ask,
+        spread: Number.isFinite(bid) && Number.isFinite(ask) ? ask - bid : Number(tick.spread),
         change: price * Number(tick.dayDiffPercent ?? current.changePercent) / 100,
         changePercent: Number(tick.dayDiffPercent ?? current.changePercent),
         updatedAt: receivedAt,
@@ -188,7 +194,7 @@ export default function Home() {
     <section className="stats-grid">
       <article className="panel price-panel"><div className="panel-label">GOLD SPOT PRICE <span className="muted">XAU / USD</span></div><div className="price-line"><strong>{shownPrice != null ? money(shownPrice) : loading ? "Loading..." : "Unavailable"}</strong><span className={trend >= 0 ? "positive" : "negative"}>{trend >= 0 ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />}{market ? `${trend >= 0 ? "+" : ""}${trend.toFixed(2)}%` : "—"}</span></div><div className="price-foot"><span>USD per troy ounce · Bid {money(shownBid)} / Ask {money(shownAsk)}</span><span>{liveTick ? `Tick ${new Date(liveTick.timestamp).toLocaleTimeString()}` : market ? `Updated ${updated}` : "Waiting for feed"}</span></div></article>
       <article className="panel signal-panel"><div className="panel-label">CURRENT SIGNAL <span className="muted">5M ANALYSIS</span></div><div className={`signal-value ${signalTone}`}>{market?.signal ?? "—"}</div><div className="signal-foot"><span>{market?.signal === "WAIT" ? "No confirmed setup" : market ? "Technical conditions aligned" : "Awaiting analysis"}</span><span className="signal-icon"><Signal size={19} /></span></div></article>
-      <article className="panel confidence-panel"><div className="panel-label">SETUP STRENGTH <span className="muted">RULE SCORE</span></div><div className="confidence-number">{market?.confidence ?? "—"}<small>{market ? "%" : ""}</small></div><div className="meter"><i style={{ width: `${market?.confidence ?? 0}%` }} /></div><div className="price-foot"><span>Indicator agreement</span><span>{market?.confidence ? "Calculated" : "No setup"}</span></div></article>
+      <article className="panel confidence-panel"><div className="panel-label">SETUP STRENGTH <span className="muted">RULE SCORE</span></div><div className="confidence-number">{market?.confidence ?? "—"}<small>{market ? "%" : ""}</small></div><div className="meter"><i style={{ width: `${market?.confidence ?? 0}%` }} /></div><div className="price-foot"><span>Indicator agreement · not win probability</span><span>{market?.confidence ? "Calculated" : "No setup"}</span></div></article>
     </section>
 
     <section className="content-grid">
@@ -196,13 +202,13 @@ export default function Home() {
         {market?.candles?.length ? <GoldChart candles={market.candles} /> : <div className="chart-empty">{loading ? "Connecting to gold market feed..." : "Chart data is temporarily unavailable."}</div>}
         <div className="chart-axis"><span>EARLIER</span><span>5M CANDLES</span><span>LATEST</span></div>
       </article>
-      <article className="panel levels-panel"><div className="panel-label">TRADE PLAN <span className="muted">INDICATIVE LEVELS</span></div><div className="levels-list">
+      <article className="panel levels-panel"><div className="panel-label">TRADE PLAN <span className="muted">ATR-BASED · 1:2 RISK/REWARD</span></div><div className="levels-list">
         <div><span>ENTRY PRICE</span><strong>{money(market?.levels.entry)}</strong></div>
         <div><span>STOP LOSS</span><strong className="negative">{money(market?.levels.stopLoss)}</strong></div>
         <div><span>TAKE PROFIT</span><strong className="positive">{money(market?.levels.takeProfit)}</strong></div>
         <div><span>SUPPORT</span><strong>{money(market?.levels.support)}</strong></div>
         <div><span>RESISTANCE</span><strong>{money(market?.levels.resistance)}</strong></div>
-      </div><div className="risk-note"><ShieldCheck size={16} /> Levels are algorithmic estimates, not guaranteed outcomes.</div></article>
+      </div><div className="risk-note"><ShieldCheck size={16} /> SL/TP use 5M ATR; the plan stays fixed while the same signal remains active. Not guaranteed.</div></article>
     </section>
 
     <section className="panel indicators-panel"><div className="section-head"><div><div className="panel-label">TECHNICAL INDICATORS</div><h2>Market conditions</h2></div><span className="chart-tag"><Activity size={15} /> LIVE CALCULATION</span></div>
@@ -211,6 +217,7 @@ export default function Home() {
         <div className="indicator"><span>EMA 21</span><strong>{money(market?.indicators.ema21)}</strong><small>Medium trend</small></div>
         <div className="indicator"><span>EMA 50</span><strong>{money(market?.indicators.ema50)}</strong><small>Trend filter</small></div>
         <div className="indicator"><span>RSI 14</span><strong>{market ? market.indicators.rsi14.toFixed(1) : "—"}</strong><small>{market ? market.indicators.rsi14 > 70 ? "Overbought" : market.indicators.rsi14 < 30 ? "Oversold" : "Neutral zone" : "Momentum"}</small></div>
+        <div className="indicator"><span>ATR 14</span><strong>{money(market?.indicators.atr14)}</strong><small>5M volatility</small></div>
       </div>
     </section>
 
