@@ -51,24 +51,32 @@ async function providerJson(url: string) {
 
 export async function GET() {
   try {
-    const [tick, candleData] = await Promise.all([
+    const [tick, candle5mData, candle15mData, candle1hData] = await Promise.all([
       providerJson("https://biquote.io/api/XAUUSD?allowStale=false"),
-      providerJson("https://biquote.io/api/XAUUSD/ohlc?interval=5m&limit=100")
+      providerJson("https://biquote.io/api/XAUUSD/ohlc?interval=5m&limit=120"),
+      providerJson("https://biquote.io/api/XAUUSD/ohlc?interval=15m&limit=120"),
+      providerJson("https://biquote.io/api/XAUUSD/ohlc?interval=1h&limit=120")
     ]);
 
-    const bars = Array.isArray(candleData?.bars) ? candleData.bars : [];
-    const candles: Candle[] = bars.map((bar: any) => ({
-      time: Math.floor(new Date(bar.openTime).getTime() / 1000),
-      open: Number(bar.open),
-      high: Number(bar.high),
-      low: Number(bar.low),
-      close: Number(bar.close)
-    })).filter((c: Candle) =>
-      Number.isFinite(c.time) && Number.isFinite(c.open) &&
-      Number.isFinite(c.high) && Number.isFinite(c.low) && Number.isFinite(c.close)
-    ).sort((a: Candle, b: Candle) => a.time - b.time);
+    const parseCandles = (data: any): Candle[] => {
+      const bars = Array.isArray(data?.bars) ? data.bars : [];
+      return bars.map((bar: any) => ({
+        time: Math.floor(new Date(bar.openTime).getTime() / 1000),
+        open: Number(bar.open), high: Number(bar.high),
+        low: Number(bar.low), close: Number(bar.close)
+      })).filter((c: Candle) =>
+        Number.isFinite(c.time) && Number.isFinite(c.open) &&
+        Number.isFinite(c.high) && Number.isFinite(c.low) && Number.isFinite(c.close)
+      ).sort((a: Candle, b: Candle) => a.time - b.time);
+    };
+    const candles = parseCandles(candle5mData);
+    const candles15m = parseCandles(candle15mData);
+    const candles1h = parseCandles(candle1hData);
 
     if (candles.length < 30) throw new Error("Biquote has not supplied enough 5-minute candles yet");
+    if (candles15m.length < 30 || candles1h.length < 30) {
+      throw new Error("Waiting for enough 15m and 1h candles for trend confirmation");
+    }
     const price = Number(tick.mid);
     const bid = Number(tick.bid);
     const ask = Number(tick.ask);
@@ -80,10 +88,19 @@ export async function GET() {
     const slow = ema(closes.slice(-100), 50);
     const momentum = rsi(closes);
     const volatility = atr(candles);
+    const closes15m = candles15m.map(c => c.close);
+    const closes1h = candles1h.map(c => c.close);
+    const trend15m = ema(closes15m.slice(-100), 21);
+    const trend1hFast = ema(closes1h.slice(-100), 21);
+    const trend1hSlow = ema(closes1h.slice(-100), 50);
+    const bullish15m = closes15m[closes15m.length - 1] > trend15m;
+    const bearish15m = closes15m[closes15m.length - 1] < trend15m;
+    const bullish1h = trend1hFast > trend1hSlow;
+    const bearish1h = trend1hFast < trend1hSlow;
     const spread = Number.isFinite(bid) && Number.isFinite(ask) ? ask - bid : Number(tick.spread);
     const spreadTooHigh = Number.isFinite(spread) && volatility > 0 && spread > volatility * 0.2;
-    const bullish = !spreadTooHigh && fast > medium && price > slow && momentum >= 52 && momentum < 70;
-    const bearish = !spreadTooHigh && fast < medium && price < slow && momentum <= 48 && momentum > 30;
+    const bullish = !spreadTooHigh && fast > medium && price > slow && momentum >= 52 && momentum < 70 && bullish15m && bullish1h;
+    const bearish = !spreadTooHigh && fast < medium && price < slow && momentum <= 48 && momentum > 30 && bearish15m && bearish1h;
     const signal = bullish ? "BUY" : bearish ? "SELL" : "WAIT";
     const confidence = signal === "WAIT" ? 0 : Math.min(90, Math.round(60 + Math.min(20, Math.abs(fast - medium) / Math.max(volatility, 0.01) * 5) + Math.abs(momentum - 50) * 0.4));
     const recent = candles.slice(-60);
@@ -93,7 +110,9 @@ export async function GET() {
     const risk = Math.max(volatility * 1.5, Number.isFinite(spread) ? spread * 3 : 0);
     const entry = signal === "WAIT" ? null : price;
     const stopLoss = signal === "BUY" ? entry! - risk : signal === "SELL" ? entry! + risk : null;
-    const takeProfit = signal === "BUY" ? entry! + risk * 2 : signal === "SELL" ? entry! - risk * 2 : null;
+    const takeProfit1 = signal === "BUY" ? entry! + risk : signal === "SELL" ? entry! - risk : null;
+    const takeProfit2 = signal === "BUY" ? entry! + risk * 1.5 : signal === "SELL" ? entry! - risk * 1.5 : null;
+    const takeProfit3 = signal === "BUY" ? entry! + risk * 2 : signal === "SELL" ? entry! - risk * 2 : null;
     const dayDiffPercent = Number(tick.dayDiffPercent ?? 0);
     const quoteAgeSeconds = Number(tick.quoteAgeSeconds ?? 0);
     if (quoteAgeSeconds > 30) throw new Error("Biquote quote is stale; waiting for a fresh XAUUSD price");
@@ -102,8 +121,13 @@ export async function GET() {
       symbol: "XAUUSD", price, bid, ask, spread,
       change: price * dayDiffPercent / 100,
       changePercent: dayDiffPercent, signal, confidence,
-      indicators: { ema9: fast, ema21: medium, ema50: slow, rsi14: momentum, atr14: volatility },
-      levels: { support, resistance, entry, stopLoss, takeProfit },
+      indicators: {
+        ema9: fast, ema21: medium, ema50: slow, rsi14: momentum, atr14: volatility,
+        ema21_15m: trend15m, ema21_1h: trend1hFast, ema50_1h: trend1hSlow,
+        trend15m: bullish15m ? "BULLISH" : bearish15m ? "BEARISH" : "NEUTRAL",
+        trend1h: bullish1h ? "BULLISH" : bearish1h ? "BEARISH" : "NEUTRAL"
+      },
+      levels: { support, resistance, entry, stopLoss, takeProfit1, takeProfit2, takeProfit3 },
       candles: recent,
       updatedAt: tick.timestamp || new Date().toISOString(),
       quoteAgeSeconds, marketState: tick.marketState || "unknown",
