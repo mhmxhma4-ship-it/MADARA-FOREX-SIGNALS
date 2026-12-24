@@ -12,7 +12,8 @@
     "next": "15.5.9",
     "react": "19.1.0",
     "react-dom": "19.1.0",
-    "lucide-react": "^0.468.0"
+    "lucide-react": "^0.468.0",
+    "@microsoft/signalr": "^8.0.7"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
