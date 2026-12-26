@@ -93,6 +93,62 @@ async function sendTelegram(message) {
   const data=await r.json();
   if(!r.ok||!data.ok)throw new Error(data.description||"Telegram send failed");
 }
+async function telegramApi(method, body) {
+  const r = await fetch(`https://api.telegram.org/bot${TOKEN}/${method}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(35000)
+  });
+  const data = await r.json();
+  if (!r.ok || !data.ok) throw new Error(data.description || `Telegram ${method} failed`);
+  return data.result;
+}
+async function showAdminMenu(chatId) {
+  await telegramApi("sendMessage", {
+    chat_id: chatId,
+    text: "🟢 <b>MADARA GOLD ADMIN</b>\\nZgjidh nje test per njoftimet. Keto jane vetem simulime, nuk jane sinjale reale.",
+    parse_mode: "HTML",
+    reply_markup: { inline_keyboard: [[{ text: "🧪 TEST NOTIFICATIONS", callback_data: "madara_test_notifications" }]] }
+  });
+}
+async function runNotificationTest(chatId) {
+  const stamp = new Date().toISOString();
+  const messages = [
+    "🧪 🟢 <b>TEST BUY — XAUUSD</b>\\nKy eshte vetem test i Telegramit. Nuk eshte sinjal real dhe nuk hap trade.",
+    "🧪 🔴 <b>TEST SELL — XAUUSD</b>\\nKy eshte vetem test i Telegramit. Nuk eshte sinjal real dhe nuk hap trade.",
+    "🧪 ⚪ <b>TEST CLOSE — XAUUSD</b>\\nKy eshte vetem test i Telegramit. Nuk eshte mbyllje e nje trade real."
+  ];
+  for (const message of messages) {
+    await telegramApi("sendMessage", { chat_id: chatId, text: message, parse_mode: "HTML" });
+  }
+  await telegramApi("sendMessage", { chat_id: chatId, text: `✅ <b>TESTI PERFUNDOI</b>\\n3 njoftime prove u derguan.\\n<code>${stamp}</code>`, parse_mode: "HTML" });
+}
+async function pollTelegramCommands() {
+  let offset = 0;
+  while (true) {
+    try {
+      const updates = await telegramApi("getUpdates", { offset, timeout: 25, allowed_updates: ["message", "callback_query"] });
+      for (const update of updates) {
+        offset = update.update_id + 1;
+        const chatId = String(update.message?.chat?.id ?? update.callback_query?.message?.chat?.id ?? "");
+        const userId = String(update.message?.from?.id ?? update.callback_query?.from?.id ?? "");
+        if (chatId !== String(CHAT_ID) || userId !== String(CHAT_ID)) continue;
+        const text = update.message?.text || "";
+        if (text === "/start" || text === "/admin" || text === "/test") {
+          await showAdminMenu(chatId);
+        }
+        if (update.callback_query?.data === "madara_test_notifications") {
+          await telegramApi("answerCallbackQuery", { callback_query_id: update.callback_query.id, text: "Po dergoj testet..." });
+          await runNotificationTest(chatId);
+        }
+      }
+    } catch (e) {
+      console.error("Telegram command polling:", e.message);
+      await new Promise(resolve => setTimeout(resolve, 5000));
+    }
+  }
+}
 async function processTick(raw) {
   const t=getTickPrice(raw); if(!t)return;
   latestTick=t;
@@ -130,4 +186,5 @@ async function start() {
     setTimeout(()=>void start(),5000);
   }
 }
+void pollTelegramCommands();
 void start();
