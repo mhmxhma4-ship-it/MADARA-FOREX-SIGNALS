@@ -86,6 +86,7 @@ export async function GET() {
     const fast = ema(closes.slice(-80), 9);
     const medium = ema(closes.slice(-100), 21);
     const slow = ema(closes.slice(-100), 50);
+    const longTerm = ema(closes.slice(-200), 200);
     const momentum = rsi(closes);
     const volatility = atr(candles);
     const closes15m = candles15m.map(c => c.close);
@@ -99,8 +100,8 @@ export async function GET() {
     const bearish1h = trend1hFast < trend1hSlow;
     const spread = Number.isFinite(bid) && Number.isFinite(ask) ? ask - bid : Number(tick.spread);
     const spreadTooHigh = Number.isFinite(spread) && volatility > 0 && spread > volatility * 0.2;
-    const bullish = !spreadTooHigh && fast > medium && price > slow && momentum >= 52 && momentum < 70 && bullish15m && bullish1h;
-    const bearish = !spreadTooHigh && fast < medium && price < slow && momentum <= 48 && momentum > 30 && bearish15m && bearish1h;
+    const bullish = !spreadTooHigh && fast > medium && price > longTerm && momentum >= 52 && momentum < 70 && bullish15m && bullish1h;
+    const bearish = !spreadTooHigh && fast < medium && price < longTerm && momentum <= 48 && momentum > 30 && bearish15m && bearish1h;
     const signal = bullish ? "BUY" : bearish ? "SELL" : "WAIT";
     const confidence = signal === "WAIT" ? 0 : Math.min(90, Math.round(60 + Math.min(20, Math.abs(fast - medium) / Math.max(volatility, 0.01) * 5) + Math.abs(momentum - 50) * 0.4));
     const recent = candles.slice(-60);
@@ -122,7 +123,7 @@ export async function GET() {
       change: price * dayDiffPercent / 100,
       changePercent: dayDiffPercent, signal, confidence,
       indicators: {
-        ema9: fast, ema21: medium, ema50: slow, rsi14: momentum, atr14: volatility,
+        ema9: fast, ema21: medium, ema50: slow, ema200: longTerm, rsi14: momentum, atr14: volatility,
         ema21_15m: trend15m, ema21_1h: trend1hFast, ema50_1h: trend1hSlow,
         trend15m: bullish15m ? "BULLISH" : bearish15m ? "BEARISH" : "NEUTRAL",
         trend1h: bullish1h ? "BULLISH" : bearish1h ? "BEARISH" : "NEUTRAL"
