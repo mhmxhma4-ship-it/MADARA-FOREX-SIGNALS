@@ -53,7 +53,7 @@ export default function AdvancedPanel({ market }: Props) {
       }
     };
     loadNews();
-    const timer = window.setInterval(loadNews, 15 * 60 * 1000);
+    const timer = window.setInterval(loadNews, 2 * 60 * 1000);
     return () => { active = false; window.clearInterval(timer); };
   }, []);
 
@@ -138,7 +138,7 @@ export default function AdvancedPanel({ market }: Props) {
           </div>;
         })}
         {!newsError && !newsLoading && news.length === 0 && <p className="advanced-note">Nuk ka lajme USD ne periudhen e zgjedhur.</p>}
-        <div className="advanced-row"><span>Last refresh</span><strong>{newsUpdated || "—"} · every 15 min</strong></div>
+        <div className="advanced-row"><span>Last refresh</span><strong>{newsUpdated || "—"} · every 2 min</strong></div>
         <div className="advanced-row"><span>Market quote</span><strong>{market?.marketState?.toUpperCase() ?? "UNKNOWN"}</strong></div>
         <div className="advanced-row"><span>Quote age</span><strong>{market?.quoteAgeSeconds != null ? `${market.quoteAgeSeconds}s` : "—"}</strong></div>
         <p className="advanced-note">Burimi: ShowMyTrades Economic Calendar. Kohet shfaqen sipas ores lokale te pajisjes. Ky panel jep paralajmerime; nuk e ndryshon automatikisht BUY/SELL/WAIT.</p>
