@@ -1,4 +1,3 @@
-import { HubConnectionBuilder, LogLevel, HttpTransportType } from "@microsoft/signalr";
 import http from "node:http";
 
 const TOKEN = process.env.TELEGRAM_BOT_TOKEN;
@@ -188,42 +187,66 @@ async function pollTelegramCommands() {
     }
   }
 }
-async function processTick(raw) {
-  const t=getTickPrice(raw); if(!t)return;
-  latestTick=t;
-  try {
-    await refreshCandles();
-    const result=evaluate(t);
-    if(previousSignal===null){previousSignal=result.signal;console.log("Initial signal baseline:",result.signal);return;}
-    if(result.signal===previousSignal)return;
-    const old=previousSignal;
-    if(old==="BUY"||old==="SELL"){
-      await sendTelegram(`🔒 <b>MADARA GOLD — CLOSE</b>\nXAUUSD: ${t.mid.toFixed(2)}\nPrevious: ${old}\nNew status: ${result.signal}`);
-    }
-    if(result.signal==="BUY"||result.signal==="SELL"){
-      await sendTelegram(formatSignalMessage(result));
-    }
-    previousSignal=result.signal;
-    lastTelegramAt=Date.now();
-    console.log("Signal changed:",old,"=>",result.signal);
-  } catch(e) { console.error("Tick processing:",e.message); }
+const DASHBOARD_API_URL = (process.env.DASHBOARD_API_URL || "https://madara-forex-signals-8kgjrqnrx-keli-leli.vercel.app").replace(/\/$/, "");
+let dashboardPreviousSignal = null;
+let dashboardPlan = null;
+
+function evaluateDashboard(market) {
+  const price=Number(market.price), bid=Number(market.bid), ask=Number(market.ask);
+  const ind=market.indicators || {};
+  const {ema9,ema21,ema50,ema200,rsi14,atr14,trend15m,trend1h}=ind;
+  const longTermEma=Number(ema200 ?? ema50);
+  const spread=Number.isFinite(bid)&&Number.isFinite(ask)?ask-bid:Number(market.spread ?? 0);
+  const spreadTooHigh=Number(atr14)>0&&spread>Number(atr14)*0.2;
+  const bullish=!spreadTooHigh&&Number(ema9)>Number(ema21)&&price>longTermEma&&Number(rsi14)>=52&&Number(rsi14)<70&&trend15m==="BULLISH"&&trend1h==="BULLISH";
+  const bearish=!spreadTooHigh&&Number(ema9)<Number(ema21)&&price<longTermEma&&Number(rsi14)<=48&&Number(rsi14)>30&&trend15m==="BEARISH"&&trend1h==="BEARISH";
+  const signal=bullish?"BUY":bearish?"SELL":"WAIT";
+  const risk=Math.max(Number(atr14)*1.5,spread*3);
+  if(signal==="WAIT"||!Number.isFinite(price)||!Number.isFinite(risk)||risk<=0) return {signal,price,rsi:Number(rsi14),atr:Number(atr14),spread};
+  // Same entry/SL/TP1-TP3 calculation as the live dashboard.
+  const entry=price;
+  const stop=signal==="BUY"?price-risk:price+risk;
+  const targets=signal==="BUY"
+    ? [risk,risk*1.5,risk*2,risk*2.5].map(x=>price+x)
+    : [risk,risk*1.5,risk*2,risk*2.5].map(x=>price-x);
+  return {signal,price,entryLow:entry,entryHigh:entry,stop,targets,rsi:Number(rsi14),atr:Number(atr14),spread};
 }
 
-async function start() {
-  const connection=new HubConnectionBuilder().withUrl("https://biquote.io/hubs/tick", { transport: HttpTransportType.ServerSentEvents | HttpTransportType.LongPolling }).withAutomaticReconnect().configureLogging(LogLevel.Warning).build();
-  connection.on("ReceiveTick", raw => { void processTick(raw); });
-  connection.onreconnected(async()=>{connected=true;console.log("Biquote reconnected");try{await connection.invoke("Subscribe",["XAUUSD"]);await refreshCandles(true);}catch(e){console.error("Biquote resubscribe failed:",e.message);}});
-  connection.onclose(()=>{connected=false;console.error("Biquote connection closed; reconnecting...");setTimeout(()=>void start(),5000);});
-  try {
-    await connection.start(); connected=true;
-    await connection.invoke("Subscribe",["XAUUSD"]);
-    await refreshCandles(true);
-    console.log("Subscribed to XAUUSD live ticks");
-  } catch(e) {
-    connected=false; console.error("Biquote connect failed:",e.message);
-    try{await connection.stop();}catch{}
-    setTimeout(()=>void start(),5000);
+async function pollDashboard() {
+  while(true) {
+    try {
+      const response=await fetch(`${DASHBOARD_API_URL}/api/market`, {
+        headers:{Accept:"application/json","Cache-Control":"no-cache"},
+        signal:AbortSignal.timeout(12000),
+        cache:"no-store"
+      });
+      const market=await response.json();
+      if(!response.ok) throw new Error(market.error || `Dashboard API returned ${response.status}`);
+      if(market.symbol!=="XAUUSD" || !market.indicators) throw new Error("Dashboard API returned incomplete XAUUSD data");
+      const result=evaluateDashboard(market);
+      if(dashboardPreviousSignal===null) {
+        dashboardPreviousSignal=result.signal;
+        console.log("Dashboard signal baseline:",result.signal,"price:",result.price);
+      } else if(result.signal!==dashboardPreviousSignal) {
+        const previous=dashboardPreviousSignal;
+        if(previous==="BUY"||previous==="SELL") {
+          await sendTelegram(`🔒 <b>MADARA GOLD | VIP PREMIUM — CLOSE</b>\\nXAUUSD: ${result.price.toFixed(2)}\\nPrevious: ${previous}\\nNew status: ${result.signal}`);
+        }
+        if(result.signal==="BUY"||result.signal==="SELL") {
+          await sendTelegram(formatSignalMessage(result));
+        }
+        dashboardPreviousSignal=result.signal;
+        console.log("Dashboard signal changed:",previous,"=>",result.signal);
+      }
+      connected=true;
+      latestTick={mid:result.price,timestamp:market.updatedAt};
+    } catch(e) {
+      connected=false;
+      console.error("Dashboard signal sync:",e.message);
+    }
+    await new Promise(resolve=>setTimeout(resolve,5000));
   }
 }
+
 void pollTelegramCommands();
-void start();
+void pollDashboard();
