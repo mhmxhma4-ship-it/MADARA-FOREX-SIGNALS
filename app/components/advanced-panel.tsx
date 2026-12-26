@@ -35,14 +35,14 @@ export default function AdvancedPanel({ market }: Props) {
 
   useEffect(() => {
     if (!market || market.signal === "WAIT" || !market.price) return;
-    const key = `${market.signal}-${market.updatedAt.slice(0, 16)}`;
+    const key = `${market.signal}-${market.levels.entry?.toFixed(2) ?? market.price.toFixed(2)}`;
     setJournal(previous => {
       if (previous.some(item => item.key === key)) return previous;
       const next = [{ key, signal: market.signal, price: market.price, time: market.updatedAt, confidence: market.confidence }, ...previous].slice(0, 50);
       try { localStorage.setItem("madara-gold-journal", JSON.stringify(next)); } catch {}
       return next;
     });
-  }, [market?.signal, market?.updatedAt, market?.price, market?.confidence]);
+  }, [market?.signal, market?.levels.entry, market?.price, market?.updatedAt, market?.confidence]);
 
   const patterns = useMemo(() => {
     if (!market || market.candles.length < 15) return { sweep: "WAITING FOR DATA", breakout: "WAITING FOR DATA", pullback: "WAITING FOR DATA", score: 0, reasons: ["Nevojiten me shume qirinj per analize."] };
