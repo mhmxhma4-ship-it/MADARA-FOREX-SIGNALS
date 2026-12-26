@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Activity, ArrowDownRight, ArrowUpRight, CandlestickChart, CircleDot, Clock3, Gauge, RefreshCw, ShieldCheck, Signal, Wifi } from "lucide-react";
 import { HubConnectionBuilder, LogLevel } from "@microsoft/signalr";
 import AdvancedPanel from "./components/advanced-panel";
+import MatrixRain from "./components/matrix-rain";
 
 type Candle = { time: number; open: number; high: number; low: number; close: number };
 type Market = {
@@ -191,7 +192,7 @@ export default function Home() {
   const signalTone = market?.signal === "BUY" ? "buy" : market?.signal === "SELL" ? "sell" : "wait";
   const updated = useMemo(() => market ? new Date(market.updatedAt).toLocaleTimeString() : "—", [market]);
 
-  return <main className="shell">
+  return <main className="shell matrix-theme"><MatrixRain />
     <header className="topbar">
       <a className="brand" href="#"><span className="brand-mark">M</span><span>MADARA<span className="gold-text"> GOLD</span><small>PRECISION MARKET INTELLIGENCE</small></span></a>
       <div className="top-right"><span className="market-status"><i /> {streamStatus === "LIVE" ? "BIQUOTE LIVE" : streamStatus}</span><button className="icon-btn" onClick={refresh} aria-label="Refresh market"><RefreshCw size={17} /></button><div className="avatar">MG</div></div>
