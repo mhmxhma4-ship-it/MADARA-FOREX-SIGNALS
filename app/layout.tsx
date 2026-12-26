@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import Script from "next/script";
+import TelegramWebApp from "./components/telegram-webapp";
 
 export const metadata: Metadata = {
   title: "MADARA GOLD // MATRIX TERMINAL",
@@ -14,5 +16,5 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en"><body>{children}</body></html>;
+  return <html lang="en"><body><Script src="https://telegram.org/js/telegram-web-app.js" strategy="beforeInteractive" /><TelegramWebApp />{children}</body></html>;
 }
