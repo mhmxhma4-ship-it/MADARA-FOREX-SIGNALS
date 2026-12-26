@@ -117,11 +117,11 @@ async function processTick(raw) {
 async function start() {
   const connection=new HubConnectionBuilder().withUrl("https://biquote.io/hubs/tick").withAutomaticReconnect().configureLogging(LogLevel.Warning).build();
   connection.on("ReceiveTick", raw => { void processTick(raw); });
-  connection.onreconnected(async()=>{connected=true;console.log("Biquote reconnected");try{await connection.invoke("Subscribe","XAUUSD");await refreshCandles(true);}catch(e){console.error(e.message);}});
+  connection.onreconnected(async()=>{connected=true;console.log("Biquote reconnected");try{await connection.invoke("Subscribe",["XAUUSD"]);await refreshCandles(true);}catch(e){console.error("Biquote resubscribe failed:",e.message);}});
   connection.onclose(()=>{connected=false;console.error("Biquote connection closed; reconnecting...");setTimeout(()=>void start(),5000);});
   try {
     await connection.start(); connected=true;
-    await connection.invoke("Subscribe","XAUUSD");
+    await connection.invoke("Subscribe",["XAUUSD"]);
     await refreshCandles(true);
     console.log("Subscribed to XAUUSD live ticks");
   } catch(e) {
