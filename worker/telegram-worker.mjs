@@ -125,10 +125,12 @@ async function runNotificationTest(chatId) {
   await telegramApi("sendMessage", { chat_id: chatId, text: `✅ <b>TESTI PERFUNDOI</b>\\n3 njoftime prove u derguan.\\n<code>${stamp}</code>`, parse_mode: "HTML" });
 }
 async function pollTelegramCommands() {
-  let offset = 0;
+  let offset = -1;
+  let initialized = false;
   while (true) {
     try {
       const updates = await telegramApi("getUpdates", { offset, timeout: 25, allowed_updates: ["message", "callback_query"] });
+      if (!initialized) { offset = updates.length ? updates[updates.length - 1].update_id + 1 : 0; initialized = true; continue; }
       for (const update of updates) {
         offset = update.update_id + 1;
         const chatId = String(update.message?.chat?.id ?? update.callback_query?.message?.chat?.id ?? "");
