@@ -46,6 +46,16 @@ function money(value: number | null | undefined) {
   return value == null ? "—" : value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
+// XAUUSD pip convention used by this dashboard: 1 pip = 0.01 USD.
+function goldPips(from: number | null | undefined, to: number | null | undefined) {
+  if (from == null || to == null || !Number.isFinite(from) || !Number.isFinite(to)) return null;
+  return Math.round(Math.abs(to - from) / 0.01);
+}
+function pipLabel(from: number | null | undefined, to: number | null | undefined) {
+  const value = goldPips(from, to);
+  return value == null ? "—" : `${value.toLocaleString("en-US")} pips`;
+}
+
 function GoldChart({ candles }: { candles: Candle[] }) {
   const width = 900, height = 300, pad = 12;
   const min = Math.min(...candles.map(c => c.low));
@@ -206,10 +216,11 @@ export default function Home() {
       </article>
       <article className="panel levels-panel"><div className="panel-label">TRADE PLAN <span className="muted">ATR-BASED · 3 TARGETS</span></div><div className="levels-list">
         <div><span>ENTRY PRICE</span><strong>{money(market?.levels.entry)}</strong></div>
-        <div><span>STOP LOSS</span><strong className="negative">{money(market?.levels.stopLoss)}</strong></div>
-        <div><span>TAKE PROFIT 1 · 1R</span><strong className="positive">{money(market?.levels.takeProfit1)}</strong></div>
-        <div><span>TAKE PROFIT 2 · 1.5R</span><strong className="positive">{money(market?.levels.takeProfit2)}</strong></div>
-        <div><span>TAKE PROFIT 3 · 2R</span><strong className="positive">{money(market?.levels.takeProfit3)}</strong></div>
+        <div><span>STOP LOSS</span><strong className="negative">{money(market?.levels.stopLoss)} <small>· {pipLabel(market?.levels.entry, market?.levels.stopLoss)}</small></strong></div>
+        <div><span>TAKE PROFIT 1 · 1R</span><strong className="positive">{money(market?.levels.takeProfit1)} <small>· +{pipLabel(market?.levels.entry, market?.levels.takeProfit1)}</small></strong></div>
+        <div><span>TAKE PROFIT 2 · 1.5R</span><strong className="positive">{money(market?.levels.takeProfit2)} <small>· +{pipLabel(market?.levels.entry, market?.levels.takeProfit2)}</small></strong></div>
+        <div><span>TAKE PROFIT 3 · 2R</span><strong className="positive">{money(market?.levels.takeProfit3)} <small>· +{pipLabel(market?.levels.entry, market?.levels.takeProfit3)}</small></strong></div>
+        <div><span>EXPECTED MOVE · TO TP3</span><strong className="positive">+{pipLabel(market?.levels.entry, market?.levels.takeProfit3)}</strong></div>
         <div><span>SUPPORT</span><strong>{money(market?.levels.support)}</strong></div>
         <div><span>RESISTANCE</span><strong>{money(market?.levels.resistance)}</strong></div>
       </div><div className="risk-note"><ShieldCheck size={16} /> SL/TP use 5M ATR; the plan stays fixed while the same signal remains active. Not guaranteed.</div></article>
