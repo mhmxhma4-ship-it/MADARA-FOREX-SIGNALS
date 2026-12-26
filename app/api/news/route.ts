@@ -7,7 +7,7 @@ export async function GET() {
   try {
     const response = await fetch(
       "https://showmytrades.com/api/public/calendar/v1?currency=USD&impact=high,medium&days=7&format=json",
-      { headers: { Accept: "application/json" }, next: { revalidate: 900 }, signal: AbortSignal.timeout(10000) }
+      { headers: { Accept: "application/json" }, next: { revalidate: 120 }, signal: AbortSignal.timeout(10000) }
     );
     if (!response.ok) throw new Error(`Economic calendar returned HTTP ${response.status}`);
     const data = await response.json();
@@ -24,7 +24,7 @@ export async function GET() {
       generatedAt: data.generated_at ?? null,
       events,
       attribution: data.attribution ?? { text: "Economic calendar by ShowMyTrades", url: "https://showmytrades.com/tools/economic-calendar" }
-    }, { headers: { "Cache-Control": "s-maxage=900, stale-while-revalidate=300" } });
+    }, { headers: { "Cache-Control": "s-maxage=120, stale-while-revalidate=30" } });
   } catch (error) {
     return NextResponse.json({
       error: error instanceof Error ? error.message : "Economic calendar unavailable"
