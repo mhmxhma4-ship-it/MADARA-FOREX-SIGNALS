@@ -11,7 +11,7 @@ The GitHub Actions workflow builds on a hosted macOS runner. Add these repositor
 - `IOS_MOBILEPROVISION_BASE64`: base64-encoded provisioning profile
 - `IOS_TEAM_ID`: Apple Developer Team ID
 
-The provisioning profile must be for the explicit bundle identifier `com.madaragold.signals`, and it must include the iPhone UDID if using Ad Hoc distribution. The matching certificate must be included in the profile.
+The provisioning profile must be for the explicit bundle identifier `app.libra5275.ursaminor1477`, and it must include the iPhone UDID if using Ad Hoc distribution. The matching certificate must be included in the profile.
 
 Never commit certificate files, provisioning profiles, or passwords to the repository.
 
