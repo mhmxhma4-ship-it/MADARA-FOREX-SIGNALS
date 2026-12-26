@@ -9,17 +9,18 @@ type Candle = { time: number; open: number; high: number; low: number; close: nu
 type Market = {
   symbol: string; price: number; change: number; changePercent: number;
   signal: "BUY" | "SELL" | "WAIT"; confidence: number;
-  indicators: { ema9: number; ema21: number; ema50: number; rsi14: number; atr14: number; ema21_15m: number; ema21_1h: number; ema50_1h: number; trend15m: "BULLISH" | "BEARISH" | "NEUTRAL"; trend1h: "BULLISH" | "BEARISH" | "NEUTRAL" };
+  indicators: { ema9: number; ema21: number; ema50: number; ema200?: number; rsi14: number; atr14: number; ema21_15m: number; ema21_1h: number; ema50_1h: number; trend15m: "BULLISH" | "BEARISH" | "NEUTRAL"; trend1h: "BULLISH" | "BEARISH" | "NEUTRAL" };
   levels: { support: number; resistance: number; entry: number | null; stopLoss: number | null; takeProfit1: number | null; takeProfit2: number | null; takeProfit3: number | null };
   candles: Candle[]; updatedAt: string; source: string; bid?: number; ask?: number; spread?: number; quoteAgeSeconds?: number; marketState?: string;
 };
 
 function evaluateLiveSignal(market: Market, price: number, bid: number, ask: number) {
-  const { ema9, ema21, ema50, rsi14, atr14, trend15m, trend1h } = market.indicators;
+  const { ema9, ema21, ema50, ema200, rsi14, atr14, trend15m, trend1h } = market.indicators;
+  const longTermEma = ema200 ?? ema50;
   const spread = Number.isFinite(bid) && Number.isFinite(ask) ? ask - bid : market.spread ?? 0;
   const spreadTooHigh = atr14 > 0 && spread > atr14 * 0.2;
-  const bullish = !spreadTooHigh && ema9 > ema21 && price > ema50 && rsi14 >= 52 && rsi14 < 70 && trend15m === "BULLISH" && trend1h === "BULLISH";
-  const bearish = !spreadTooHigh && ema9 < ema21 && price < ema50 && rsi14 <= 48 && rsi14 > 30 && trend15m === "BEARISH" && trend1h === "BEARISH";
+  const bullish = !spreadTooHigh && ema9 > ema21 && price > longTermEma && rsi14 >= 52 && rsi14 < 70 && trend15m === "BULLISH" && trend1h === "BULLISH";
+  const bearish = !spreadTooHigh && ema9 < ema21 && price < longTermEma && rsi14 <= 48 && rsi14 > 30 && trend15m === "BEARISH" && trend1h === "BEARISH";
   const signal: Market["signal"] = bullish ? "BUY" : bearish ? "SELL" : "WAIT";
   const confidence = signal === "WAIT" ? 0 : Math.min(90, Math.round(60 + Math.min(20, Math.abs(ema9 - ema21) / Math.max(atr14, 0.01) * 5) + Math.abs(rsi14 - 50) * 0.4));
 
@@ -231,7 +232,7 @@ export default function Home() {
       <div className="indicator-grid">
         <div className="indicator"><span>EMA 9</span><strong>{money(market?.indicators.ema9)}</strong><small>Short trend</small></div>
         <div className="indicator"><span>EMA 21</span><strong>{money(market?.indicators.ema21)}</strong><small>Medium trend</small></div>
-        <div className="indicator"><span>EMA 50</span><strong>{money(market?.indicators.ema50)}</strong><small>Trend filter</small></div>
+        <div className="indicator"><span>EMA 50</span><strong>{money(market?.indicators.ema50)}</strong><small>Trend filter</small></div>\n        <div className="indicator"><span>EMA 200</span><strong>{money(market?.indicators.ema200)}</strong><small>Long-term trend filter</small></div>
         <div className="indicator"><span>RSI 14</span><strong>{market ? market.indicators.rsi14.toFixed(1) : "—"}</strong><small>{market ? market.indicators.rsi14 > 70 ? "Overbought" : market.indicators.rsi14 < 30 ? "Oversold" : "Neutral zone" : "Momentum"}</small></div>
         <div className="indicator"><span>ATR 14</span><strong>{money(market?.indicators.atr14)}</strong><small>5M volatility</small></div>
         <div className="indicator"><span>15M TREND</span><strong>{market?.indicators.trend15m ?? "—"}</strong><small>EMA 21 confirmation</small></div>
