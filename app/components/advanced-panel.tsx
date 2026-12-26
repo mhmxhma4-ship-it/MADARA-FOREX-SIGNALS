@@ -20,6 +20,7 @@ type Props = {
 };
 
 type JournalEntry = { key: string; signal: string; price: number; time: string; confidence: number };
+type NewsEvent = { ts: number; time: string; currency: string; impact: "high" | "medium"; title: string; forecast?: string; previous?: string; actual?: string; status?: string; confidence?: string };
 
 const fmt = (v?: number | null) => v == null || !Number.isFinite(v) ? "—" : v.toFixed(2);
 
@@ -28,6 +29,33 @@ export default function AdvancedPanel({ market }: Props) {
   const [maxSpread, setMaxSpread] = useState("0.50");
   const [dailyLoss, setDailyLoss] = useState("2");
   const [protectionOn, setProtectionOn] = useState(true);
+  const [news, setNews] = useState<NewsEvent[]>([]);
+  const [newsError, setNewsError] = useState("");
+  const [newsUpdated, setNewsUpdated] = useState("");
+  const [newsLoading, setNewsLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    const loadNews = async () => {
+      try {
+        const response = await fetch("/api/news", { cache: "no-store" });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data?.error || "Economic calendar unavailable");
+        if (active) {
+          setNews(Array.isArray(data.events) ? data.events : []);
+          setNewsError("");
+          setNewsUpdated(new Date().toLocaleTimeString());
+        }
+      } catch (error) {
+        if (active) setNewsError(error instanceof Error ? error.message : "Economic calendar unavailable");
+      } finally {
+        if (active) setNewsLoading(false);
+      }
+    };
+    loadNews();
+    const timer = window.setInterval(loadNews, 15 * 60 * 1000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, []);
 
   useEffect(() => {
     try { setJournal(JSON.parse(localStorage.getItem("madara-gold-journal") || "[]")); } catch { setJournal([]); }
@@ -98,11 +126,22 @@ export default function AdvancedPanel({ market }: Props) {
         <p className="advanced-note">Keto jane kontrolle informuese ne dashboard. Nuk bllokojne urdhra ne MT5 dhe nuk menaxhojne llogarine e brokerit.</p>
       </article>
       <article className="panel advanced-card">
-        <div className="advanced-card-title"><CalendarClock size={16}/> NEWS PROTECTION</div>
-        <div className="news-status"><AlertTriangle size={18}/><strong>ECONOMIC CALENDAR NOT CONNECTED</strong></div>
-        <p className="advanced-note">Filtri i lajmeve eshte i pergatitur si funksion, por nuk do te shfaqe lajme ose te pretendoje bllokim automatik pa nje burim kalendari ekonomik te verifikuar.</p>
+        <div className="advanced-card-title"><CalendarClock size={16}/> USD ECONOMIC CALENDAR <span className="journal-count">{news.length} events</span></div>
+        {newsError ? <div className="news-status"><AlertTriangle size={18}/><strong>CALENDAR UNAVAILABLE</strong></div> : newsLoading ? <div className="news-status">LOADING ECONOMIC EVENTS...</div> : <div className="news-status"><ShieldCheck size={18}/><strong>LIVE CALENDAR CONNECTED · NO API KEY</strong></div>}
+        {newsError && <p className="advanced-note">{newsError}. Sinjalet teknike nuk ndikohen nga lajme qe nuk mund te verifikohen.</p>}
+        {!newsError && news.slice(0, 7).map((event) => {
+          const minutes = Math.round((event.ts * 1000 - Date.now()) / 60000);
+          const activeWindow = minutes >= -15 && minutes <= 30;
+          return <div className="advanced-row" key={event.ts + event.title}>
+            <span>{event.impact.toUpperCase()} · {new Date(event.ts * 1000).toLocaleString()}</span>
+            <strong style={{ color: activeWindow ? "#ff6878" : event.impact === "high" ? "#e5bd70" : undefined }}>{event.title}{activeWindow ? " · NEWS WINDOW" : ""}</strong>
+          </div>;
+        })}
+        {!newsError && !newsLoading && news.length === 0 && <p className="advanced-note">Nuk ka lajme USD ne periudhen e zgjedhur.</p>}
+        <div className="advanced-row"><span>Last refresh</span><strong>{newsUpdated || "—"} · every 15 min</strong></div>
         <div className="advanced-row"><span>Market quote</span><strong>{market?.marketState?.toUpperCase() ?? "UNKNOWN"}</strong></div>
         <div className="advanced-row"><span>Quote age</span><strong>{market?.quoteAgeSeconds != null ? `${market.quoteAgeSeconds}s` : "—"}</strong></div>
+        <p className="advanced-note">Burimi: ShowMyTrades Economic Calendar. Kohet shfaqen sipas ores lokale te pajisjes. Ky panel jep paralajmerime; nuk e ndryshon automatikisht BUY/SELL/WAIT.</p>
       </article>
       <article className="panel advanced-card">
         <div className="advanced-card-title"><Activity size={16}/> WHY THIS SIGNAL?</div>
