@@ -53,7 +53,7 @@ export async function GET() {
   try {
     const [tick, candle5mData, candle15mData, candle1hData] = await Promise.all([
       providerJson("https://biquote.io/api/XAUUSD?allowStale=false"),
-      providerJson("https://biquote.io/api/XAUUSD/ohlc?interval=5m&limit=120"),
+      providerJson("https://biquote.io/api/XAUUSD/ohlc?interval=5m&limit=250"),
       providerJson("https://biquote.io/api/XAUUSD/ohlc?interval=15m&limit=120"),
       providerJson("https://biquote.io/api/XAUUSD/ohlc?interval=1h&limit=120")
     ]);
