@@ -69,7 +69,7 @@ jobs:
             echo "Missing IOS_TEAM_ID repository secret."
             exit 1
           fi
-          xcodebuild -project ios/MadaraGold.xcodeproj -scheme MadaraGold -configuration Release -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/MadaraGold.xcarchive" archive CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="$TEAM_ID" PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" PRODUCT_BUNDLE_IDENTIFIER=com.madaragold.signals
+          xcodebuild -project ios/MadaraGold.xcodeproj -scheme MadaraGold -configuration Release -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/MadaraGold.xcarchive" archive CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="$TEAM_ID" PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" PRODUCT_BUNDLE_IDENTIFIER=app.libra5275.ursaminor1477
           cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -78,7 +78,7 @@ jobs:
           <key>teamID</key><string>$TEAM_ID</string>
           <key>signingStyle</key><string>manual</string>
           <key>provisioningProfiles</key><dict>
-          <key>com.madaragold.signals</key><string>$PROFILE_NAME</string>
+          <key>app.libra5275.ursaminor1477</key><string>$PROFILE_NAME</string>
           </dict>
           </dict></plist>
           PLIST
