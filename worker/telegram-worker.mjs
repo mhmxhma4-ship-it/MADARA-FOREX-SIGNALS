@@ -82,7 +82,44 @@ function evaluate(t) {
   const spread=t.spread, spreadHigh=Number.isFinite(spread)&&volatility>0&&spread>volatility*.2;
   const buy=!spreadHigh&&fast>medium&&t.mid>long&&momentum>=52&&momentum<70&&bull15&&bull1;
   const sell=!spreadHigh&&fast<medium&&t.mid<long&&momentum<=48&&momentum>30&&bear15&&bear1;
-  return { signal:buy?"BUY":sell?"SELL":"WAIT", price:t.mid, rsi:momentum, spread };
+  const signal=buy?"BUY":sell?"SELL":"WAIT";
+  if(signal==="WAIT"||!Number.isFinite(volatility)||volatility<=0) return { signal, price:t.mid, rsi:momentum, spread, atr:volatility };
+  // Volatility-based levels: a narrow pullback entry zone, protective stop, and four staged targets.
+  const zoneWidth=Math.max(volatility*0.20, Number.isFinite(spread)?spread*2:0.01);
+  const riskDistance=Math.max(volatility*1.20, Number.isFinite(spread)?spread*4:0.01);
+  const entryLow=signal==="BUY"?t.mid-zoneWidth:t.mid;
+  const entryHigh=signal==="BUY"?t.mid:t.mid+zoneWidth;
+  const entry=(entryLow+entryHigh)/2;
+  const stop=signal==="BUY"?entryLow-riskDistance:entryHigh+riskDistance;
+  const risk=Math.abs(entry-stop);
+  const targets=signal==="BUY"
+    ? [0.8,1.2,1.6,2.2].map(r=>entry+risk*r)
+    : [0.8,1.2,1.6,2.2].map(r=>entry-risk*r);
+  return { signal, price:t.mid, rsi:momentum, spread, atr:volatility, entryLow, entryHigh, stop, targets };
+}
+function formatSignalMessage(result) {
+  const side=result.signal;
+  const icon=side==="BUY"?"🟢":"🔴";
+  const fmt=n=>Number(n).toFixed(2);
+  return [
+    "👑 <b>MADARA GOLD | VIP PREMIUM</b>",
+    "",
+    `${icon} <b>GOLD ${side}</b>`,
+    `<b>ENTRY ZONE:</b> ${fmt(result.entryLow)} – ${fmt(result.entryHigh)}`,
+    "",
+    `🛑 <b>STOP LOSS:</b> ${fmt(result.stop)}`,
+    "",
+    "<b>TAKE PROFIT</b>",
+    `🎯 TP1 @ ${fmt(result.targets[0])}`,
+    `🎯 TP2 @ ${fmt(result.targets[1])}`,
+    `🎯 TP3 @ ${fmt(result.targets[2])}`,
+    `🎯 TP4 @ ${fmt(result.targets[3])}`,
+    "",
+    `📊 RSI(14): ${result.rsi.toFixed(1)} | ATR(14): ${fmt(result.atr)}`,
+    "⚠️ Enter slowly within the zone. Do not over-leverage.",
+    "",
+    "<i>MADARA GOLD • XAUUSD SIGNALS</i>"
+  ].join("\n");
 }
 async function sendTelegram(message) {
   const r=await fetch(`https://api.telegram.org/bot${TOKEN}/sendMessage`,{
@@ -164,7 +201,7 @@ async function processTick(raw) {
       await sendTelegram(`🔒 <b>MADARA GOLD — CLOSE</b>\nXAUUSD: ${t.mid.toFixed(2)}\nPrevious: ${old}\nNew status: ${result.signal}`);
     }
     if(result.signal==="BUY"||result.signal==="SELL"){
-      await sendTelegram(`⚡ <b>MADARA GOLD — ${result.signal}</b>\n💰 XAUUSD: ${t.mid.toFixed(2)}\nRSI(14): ${result.rsi.toFixed(1)}\nSpread: ${Number.isFinite(result.spread)?result.spread.toFixed(2):"N/A"}\n⏱ Live market update`);
+      await sendTelegram(formatSignalMessage(result));
     }
     previousSignal=result.signal;
     lastTelegramAt=Date.now();
