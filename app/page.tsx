@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Activity, ArrowDownRight, ArrowUpRight, CandlestickChart, CircleDot, Clock3, Gauge, RefreshCw, ShieldCheck, Signal, Wifi } from "lucide-react";
 import { HubConnectionBuilder, LogLevel } from "@microsoft/signalr";
+import AdvancedPanel from "./components/advanced-panel";
 
 type Candle = { time: number; open: number; high: number; low: number; close: number };
 type Market = {
@@ -237,6 +238,8 @@ export default function Home() {
         <div className="indicator"><span>1H TREND</span><strong>{market?.indicators.trend1h ?? "—"}</strong><small>EMA 21 / 50 confirmation</small></div>
       </div>
     </section>
+
+    <AdvancedPanel market={market} />
 
     <footer><span><b>MADARA GOLD</b> · XAUUSD ONLY</span><span><Gauge size={13} /> {market?.source ?? "Biquote feed connecting"}</span><span>FOR INFORMATIONAL USE · NOT FINANCIAL ADVICE</span></footer>
   </main>;
