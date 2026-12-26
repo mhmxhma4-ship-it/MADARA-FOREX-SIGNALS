@@ -1,4 +1,4 @@
-import { HubConnectionBuilder, LogLevel } from "@microsoft/signalr";
+import { HubConnectionBuilder, LogLevel, HttpTransportType } from "@microsoft/signalr";
 import http from "node:http";
 
 const TOKEN = process.env.TELEGRAM_BOT_TOKEN;
@@ -115,7 +115,7 @@ async function processTick(raw) {
 }
 
 async function start() {
-  const connection=new HubConnectionBuilder().withUrl("https://biquote.io/hubs/tick").withAutomaticReconnect().configureLogging(LogLevel.Warning).build();
+  const connection=new HubConnectionBuilder().withUrl("https://biquote.io/hubs/tick", { transport: HttpTransportType.ServerSentEvents | HttpTransportType.LongPolling }).withAutomaticReconnect().configureLogging(LogLevel.Warning).build();
   connection.on("ReceiveTick", raw => { void processTick(raw); });
   connection.onreconnected(async()=>{connected=true;console.log("Biquote reconnected");try{await connection.invoke("Subscribe",["XAUUSD"]);await refreshCandles(true);}catch(e){console.error("Biquote resubscribe failed:",e.message);}});
   connection.onclose(()=>{connected=false;console.error("Biquote connection closed; reconnecting...");setTimeout(()=>void start(),5000);});
