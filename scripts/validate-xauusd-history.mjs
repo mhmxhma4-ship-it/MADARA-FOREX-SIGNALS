@@ -7,13 +7,13 @@ const to = process.argv[4] || "unknown";
 
 function readCsv(file) {
   const full = path.join(dir, file);
-  if (!fs.existsSync(full)) throw new Error(`Missing dataset: ${full}`);
-  const lines = fs.readFileSync(full, "utf8").trim().split(/\\r?\\n/);
-  if (lines.length < 2) throw new Error(`Dataset is empty: ${file}`);
+  if (!fs.existsSync(full)) throw new Error(\`Missing dataset: \${full}\`);
+  const lines = fs.readFileSync(full, "utf8").trim().split(/\r?\n/);
+  if (lines.length < 2) throw new Error(\`Dataset is empty: \${full}\`);
   const headers = lines[0].split(",");
   const index = Object.fromEntries(headers.map((h, i) => [h.trim(), i]));
   for (const key of ["timestamp", "open", "high", "low", "close"]) {
-    if (index[key] === undefined) throw new Error(`Missing CSV column ${key}: ${file}`);
+    if (index[key] === undefined) throw new Error(\`Missing CSV column \${key}: \${full}\`);
   }
   const rows = [];
   let previous = -Infinity;
@@ -29,11 +29,11 @@ function readCsv(file) {
       continue;
     }
     if (row.timestamp === previous) duplicates++;
-    if (row.timestamp < previous) throw new Error(`Timestamps are not sorted in ${file}`);
+    if (row.timestamp < previous) throw new Error(\`Timestamps are not sorted in \${full}\`);
     previous = row.timestamp;
     rows.push(row);
   }
-  if (invalid || duplicates) throw new Error(`${file}: invalid=${invalid}, duplicate timestamps=${duplicates}`);
+  if (invalid || duplicates) throw new Error(\`\${full}: invalid=\${invalid}, duplicate timestamps=\${duplicates}\`);
   return rows;
 }
 
@@ -46,11 +46,11 @@ for (const b of bid) {
   const a = askByTime.get(b.timestamp);
   if (!a) continue;
   const spread = a.close - b.close;
-  if (spread < 0) throw new Error(`Ask below bid at ${new Date(b.timestamp).toISOString()}`);
+  if (spread < 0) throw new Error(\`Ask below bid at \${new Date(b.timestamp).toISOString()}\`);
   spreads.push(spread);
   matched++;
 }
-if (matched < 1000) throw new Error(`Too few aligned bid/ask candles: ${matched}`);
+if (matched < 1000) throw new Error(\`Too few aligned bid/ask candles: \${matched}\`);
 spreads.sort((a, b) => a - b);
 const percentile = p => spreads[Math.min(spreads.length - 1, Math.floor((spreads.length - 1) * p))];
 const gaps = [];
