@@ -112,6 +112,9 @@ export async function GET() {
     const longTerm = ema(closes.slice(-200), 200);
     const momentum = rsi(closes);
     const volatility = atr(candles);
+    if (!Number.isFinite(volatility) || volatility <= 0) {
+      throw new Error("XAUUSD volatility data is invalid; refusing to generate a signal");
+    }
     const closes15m = candles15m.map(c => c.close);
     const closes1h = candles1h.map(c => c.close);
     const trend15m = ema(closes15m.slice(-100), 21);
