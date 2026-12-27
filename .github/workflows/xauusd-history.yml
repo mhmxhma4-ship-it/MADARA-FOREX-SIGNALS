@@ -68,3 +68,5 @@ jobs:
           path: research-data/
           if-no-files-found: error
           retention-days: 14
+
+# Re-run after fixing validator template literals.
