@@ -212,7 +212,7 @@ async function pollTelegramCommands() {
     }
   }
 }
-const DASHBOARD_API_URL = (process.env.DASHBOARD_API_URL || "https://madara-forex-signals-8kgjrqnrx-keli-leli.vercel.app").replace(/\/$/, "");
+const DASHBOARD_API_URL = (process.env.DASHBOARD_API_URL || "https://madara-forex-signals-ei7ab205u-keli-leli.vercel.app").replace(/\/$/, "");
 let dashboardPreviousSignal = null;
 let dashboardPlan = null;
 
@@ -255,7 +255,7 @@ async function pollDashboard() {
       } else if(result.signal!==dashboardPreviousSignal) {
         const previous=dashboardPreviousSignal;
         if(previous==="BUY"||previous==="SELL") {
-          await sendTelegram(`🔒 <b>MADARA GOLD | VIP PREMIUM — CLOSE</b>\\nXAUUSD: ${result.price.toFixed(2)}\\nPrevious: ${previous}\\nNew status: ${result.signal}`);
+          await sendTelegram(`🔒 <b>MADARA GOLD | VIP PREMIUM — CLOSE</b>\nXAUUSD: ${result.price.toFixed(2)}\nPrevious: ${previous}\nNew status: ${result.signal}`);
         }
         if(result.signal==="BUY"||result.signal==="SELL") {
           await sendTelegram(formatSignalMessage(result));
