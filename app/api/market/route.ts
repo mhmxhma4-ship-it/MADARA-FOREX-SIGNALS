@@ -58,25 +58,41 @@ export async function GET() {
       providerJson("https://biquote.io/api/XAUUSD/ohlc?interval=1h&limit=120")
     ]);
 
-    const parseCandles = (data: any): Candle[] => {
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    const parseCandles = (data: any, intervalSeconds: number): Candle[] => {
       const bars = Array.isArray(data?.bars) ? data.bars : [];
-      return bars.map((bar: any) => ({
+      const parsed = bars.map((bar: any) => ({
         time: Math.floor(new Date(bar.openTime).getTime() / 1000),
         open: Number(bar.open), high: Number(bar.high),
         low: Number(bar.low), close: Number(bar.close)
       })).filter((c: Candle) =>
         Number.isFinite(c.time) && Number.isFinite(c.open) &&
-        Number.isFinite(c.high) && Number.isFinite(c.low) && Number.isFinite(c.close)
+        Number.isFinite(c.high) && Number.isFinite(c.low) && Number.isFinite(c.close) &&
+        c.open > 0 && c.low > 0 && c.high >= Math.max(c.open, c.close, c.low) &&
+        c.low <= Math.min(c.open, c.close, c.high)
       ).sort((a: Candle, b: Candle) => a.time - b.time);
+      const unique = parsed.filter((c: Candle, i: number) => i === 0 || c.time > parsed[i - 1].time);
+      // The active candle is not closed yet; indicators must use completed candles only.
+      return unique.filter((c: Candle) => c.time + intervalSeconds <= nowSeconds);
     };
-    const candles = parseCandles(candle5mData);
-    const candles15m = parseCandles(candle15mData);
-    const candles1h = parseCandles(candle1hData);
+    const candles = parseCandles(candle5mData, 5 * 60);
+    const candles15m = parseCandles(candle15mData, 15 * 60);
+    const candles1h = parseCandles(candle1hData, 60 * 60);
 
-    if (candles.length < 30) throw new Error("Biquote has not supplied enough 5-minute candles yet");
+    if (candles.length < 30) throw new Error("Biquote has not supplied enough completed 5-minute candles yet");
     if (candles15m.length < 30 || candles1h.length < 30) {
-      throw new Error("Waiting for enough 15m and 1h candles for trend confirmation");
+      throw new Error("Waiting for enough completed 15m and 1h candles for trend confirmation");
     }
+    const assertFresh = (items: Candle[], intervalSeconds: number, label: string) => {
+      const last = items[items.length - 1];
+      const age = nowSeconds - (last.time + intervalSeconds);
+      if (age < 0 || age > intervalSeconds * 2) {
+        throw new Error(`The latest completed ${label} candle is stale; waiting for fresh market data`);
+      }
+    };
+    assertFresh(candles, 5 * 60, "5m");
+    assertFresh(candles15m, 15 * 60, "15m");
+    assertFresh(candles1h, 60 * 60, "1h");
     const price = Number(tick.mid);
     const bid = Number(tick.bid);
     const ask = Number(tick.ask);
