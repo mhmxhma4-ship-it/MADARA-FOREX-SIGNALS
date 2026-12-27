@@ -96,7 +96,14 @@ export async function GET() {
     const price = Number(tick.mid);
     const bid = Number(tick.bid);
     const ask = Number(tick.ask);
+    const quoteAgeSeconds = Number(tick.quoteAgeSeconds);
     if (!Number.isFinite(price) || price <= 0) throw new Error("Biquote returned an invalid XAUUSD price");
+    if (!Number.isFinite(quoteAgeSeconds) || quoteAgeSeconds < 0 || quoteAgeSeconds > 30) {
+      throw new Error("Biquote quote is stale or has no verifiable timestamp");
+    }
+    if (!Number.isFinite(bid) || !Number.isFinite(ask) || bid <= 0 || ask <= bid) {
+      throw new Error("Biquote did not provide a valid live BID/ASK spread");
+    }
 
     const closes = candles.map(c => c.close);
     const fast = ema(closes.slice(-80), 9);
@@ -114,8 +121,8 @@ export async function GET() {
     const bearish15m = closes15m[closes15m.length - 1] < trend15m;
     const bullish1h = trend1hFast > trend1hSlow;
     const bearish1h = trend1hFast < trend1hSlow;
-    const spread = Number.isFinite(bid) && Number.isFinite(ask) ? ask - bid : Number(tick.spread);
-    const spreadTooHigh = Number.isFinite(spread) && volatility > 0 && spread > volatility * 0.2;
+    const spread = ask - bid;
+    const spreadTooHigh = volatility > 0 && spread > volatility * 0.2;
     const bullish = !spreadTooHigh && fast > medium && price > longTerm && momentum >= 52 && momentum < 70 && bullish15m && bullish1h;
     const bearish = !spreadTooHigh && fast < medium && price < longTerm && momentum <= 48 && momentum > 30 && bearish15m && bearish1h;
     const signal = bullish ? "BUY" : bearish ? "SELL" : "WAIT";
@@ -131,9 +138,6 @@ export async function GET() {
     const takeProfit2 = signal === "BUY" ? entry! + risk * 1.5 : signal === "SELL" ? entry! - risk * 1.5 : null;
     const takeProfit3 = signal === "BUY" ? entry! + risk * 2 : signal === "SELL" ? entry! - risk * 2 : null;
     const dayDiffPercent = Number(tick.dayDiffPercent ?? 0);
-    const quoteAgeSeconds = Number(tick.quoteAgeSeconds ?? 0);
-    if (quoteAgeSeconds > 30) throw new Error("Biquote quote is stale; waiting for a fresh XAUUSD price");
-
     return NextResponse.json({
       symbol: "XAUUSD", price, bid, ask, spread,
       change: price * dayDiffPercent / 100,
