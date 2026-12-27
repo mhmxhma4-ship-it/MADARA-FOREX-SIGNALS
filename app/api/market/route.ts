@@ -51,12 +51,41 @@ async function providerJson(url: string) {
 
 export async function GET() {
   try {
-    const [tick, candle5mData, candle15mData, candle1hData] = await Promise.all([
+    const [tick, candle5mData, candle15mData, candle1hData, newsResponse] = await Promise.all([
       providerJson("https://biquote.io/api/XAUUSD?allowStale=false"),
       providerJson("https://biquote.io/api/XAUUSD/ohlc?interval=5m&limit=250"),
       providerJson("https://biquote.io/api/XAUUSD/ohlc?interval=15m&limit=120"),
-      providerJson("https://biquote.io/api/XAUUSD/ohlc?interval=1h&limit=120")
+      providerJson("https://biquote.io/api/XAUUSD/ohlc?interval=1h&limit=120"),
+      fetch("https://showmytrades.com/api/public/calendar/v1?currency=USD&impact=high,medium&days=7&format=json", {
+        headers: { Accept: "application/json" },
+        next: { revalidate: 120 },
+        signal: AbortSignal.timeout(10000)
+      }).then(async response => {
+        if (!response.ok) throw new Error(`Economic calendar returned HTTP ${response.status}`);
+        const payload = await response.json();
+        if (!Array.isArray(payload?.events) || !Number.isFinite(Number(payload?.server_time))) {
+          throw new Error("Economic calendar returned an invalid response");
+        }
+        return payload;
+      })
     ]);
+    const newsNow = Number(newsResponse.server_time);
+    const newsEvents = newsResponse.events
+      .filter((event: any) => event?.currency === "USD" && ["high", "medium"].includes(event?.impact) && Number.isFinite(Number(event?.ts)))
+      .sort((a: any, b: any) => Number(a.ts) - Number(b.ts))
+      .slice(0, 40);
+    const activeNews = newsEvents.find((event: any) => {
+      const minutesUntil = (Number(event.ts) - newsNow) / 60;
+      return minutesUntil >= -15 && minutesUntil <= 30;
+    });
+    const newsGuard = {
+      status: activeNews ? "BLOCKED" : "CLEAR",
+      reason: activeNews ? "USD economic news window" : "No high/medium USD event within the protected window",
+      activeEvent: activeNews ? { title: activeNews.title, impact: activeNews.impact, ts: Number(activeNews.ts), minutesUntil: Math.round((Number(activeNews.ts) - newsNow) / 60) } : null,
+      blocked: Boolean(activeNews),
+      source: "ShowMyTrades Economic Calendar",
+      serverTime: newsNow
+    };
 
     const nowSeconds = Math.floor(Date.now() / 1000);
     const parseCandles = (data: any, intervalSeconds: number): Candle[] => {
@@ -128,7 +157,8 @@ export async function GET() {
     const spreadTooHigh = volatility > 0 && spread > volatility * 0.2;
     const bullish = !spreadTooHigh && fast > medium && price > longTerm && momentum >= 52 && momentum < 70 && bullish15m && bullish1h;
     const bearish = !spreadTooHigh && fast < medium && price < longTerm && momentum <= 48 && momentum > 30 && bearish15m && bearish1h;
-    const signal = bullish ? "BUY" : bearish ? "SELL" : "WAIT";
+    const technicalSignal = bullish ? "BUY" : bearish ? "SELL" : "WAIT";
+    const signal = newsGuard.blocked ? "WAIT" : technicalSignal;
     const confidence = signal === "WAIT" ? 0 : Math.min(90, Math.round(60 + Math.min(20, Math.abs(fast - medium) / Math.max(volatility, 0.01) * 5) + Math.abs(momentum - 50) * 0.4));
     const recent = candles.slice(-60);
     const range = recent.slice(-12);
@@ -142,7 +172,7 @@ export async function GET() {
     const takeProfit3 = signal === "BUY" ? entry! + risk * 2 : signal === "SELL" ? entry! - risk * 2 : null;
     const dayDiffPercent = Number(tick.dayDiffPercent ?? 0);
     return NextResponse.json({
-      symbol: "XAUUSD", price, bid, ask, spread,
+      symbol: "XAUUSD", price, bid, ask, spread, newsGuard,
       change: price * dayDiffPercent / 100,
       changePercent: dayDiffPercent, signal, confidence,
       indicators: {
