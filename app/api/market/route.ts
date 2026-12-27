@@ -66,23 +66,25 @@ export async function GET() {
         if (!Array.isArray(payload?.events) || !Number.isFinite(Number(payload?.server_time))) {
           throw new Error("Economic calendar returned an invalid response");
         }
-        return payload;
-      })
+        return { payload, error: null as string | null };
+      }).catch(error => ({ payload: null, error: error instanceof Error ? error.message : "Economic calendar unavailable" }))
     ]);
-    const newsNow = Number(newsResponse.server_time);
-    const newsEvents = newsResponse.events
+    const newsNow = newsResponse.payload ? Number(newsResponse.payload.server_time) : Math.floor(Date.now() / 1000);
+    const newsEvents = newsResponse.payload ? newsResponse.payload.events
       .filter((event: any) => event?.currency === "USD" && ["high", "medium"].includes(event?.impact) && Number.isFinite(Number(event?.ts)))
       .sort((a: any, b: any) => Number(a.ts) - Number(b.ts))
-      .slice(0, 40);
+      .slice(0, 40) : [];
     const activeNews = newsEvents.find((event: any) => {
       const minutesUntil = (Number(event.ts) - newsNow) / 60;
       return minutesUntil >= -15 && minutesUntil <= 30;
     });
+    const newsUnavailable = Boolean(newsResponse.error);
     const newsGuard = {
-      status: activeNews ? "BLOCKED" : "CLEAR",
-      reason: activeNews ? "USD economic news window" : "No high/medium USD event within the protected window",
+      status: newsUnavailable ? "UNAVAILABLE" : activeNews ? "BLOCKED" : "CLEAR",
+      reason: newsUnavailable ? "News data could not be verified" : activeNews ? "USD economic news window" : "No high/medium USD event within the protected window",
+      error: newsResponse.error,
       activeEvent: activeNews ? { title: activeNews.title, impact: activeNews.impact, ts: Number(activeNews.ts), minutesUntil: Math.round((Number(activeNews.ts) - newsNow) / 60) } : null,
-      blocked: Boolean(activeNews),
+      blocked: Boolean(activeNews) || newsUnavailable,
       source: "ShowMyTrades Economic Calendar",
       serverTime: newsNow
     };
