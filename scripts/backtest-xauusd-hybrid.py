@@ -56,6 +56,8 @@ def main():
     ap.add_argument('--target-r',type=float,default=2.0)
     ap.add_argument('--max-hold-min',type=int,default=360)
     ap.add_argument('--oos-fraction',type=float,default=0.30)
+    ap.add_argument('--mc-simulations',type=int,default=5000)
+    ap.add_argument('--mc-seed',type=int,default=20261227)
     args=ap.parse_args()
     if not 0.1<=args.oos_fraction<=0.5:
         raise SystemExit('--oos-fraction must be between 0.10 and 0.50')
@@ -179,9 +181,14 @@ def main():
     all_times=pd.to_datetime(m1.dt,utc=True)
     split_time=all_times.min()+(all_times.max()-all_times.min())*(1-args.oos_fraction)
     results={}
+    trade_ledgers=[]
     for name,buy,sell in [('hybrid_pullback_candidate',hybrid_buy,hybrid_sell),
                           ('dashboard_baseline',base_buy,base_sell)]:
         t=run(buy,sell)
+        if len(t):
+            ledger=t.copy()
+            ledger.insert(0,'strategy',name)
+            trade_ledgers.append(ledger)
         results[name]={
             'all':metrics(t),
             'in_sample':metrics(t[t.entry_dt<split_time]) if len(t) else metrics(t),
@@ -190,6 +197,29 @@ def main():
             'by_side':{str(s):metrics(g) for s,g in t.groupby('side')} if len(t) else {},
             'by_quarter':{str(q):metrics(g) for q,g in t.groupby('quarter')} if len(t) else {}
         }
+    # Bootstrap the chronological OOS trade-R sample to estimate sequence risk.
+    # This is not a substitute for walk-forward testing and assumes trades are exchangeable.
+    rng=np.random.default_rng(args.mc_seed)
+    monte_carlo={}
+    for name,buy,sell in [('hybrid_pullback_candidate',hybrid_buy,hybrid_sell),
+                          ('dashboard_baseline',base_buy,base_sell)]:
+        ledger=next((x for x in trade_ledgers if x.strategy.iloc[0]==name),pd.DataFrame())
+        if len(ledger):
+            oos=ledger.loc[pd.to_datetime(ledger.entry_time,utc=True)>=split_time,'R'].to_numpy(dtype=float)
+        else:
+            oos=np.array([],dtype=float)
+        if len(oos):
+            samples=rng.choice(oos,size=(args.mc_simulations,len(oos)),replace=True)
+            curves=np.concatenate([np.zeros((args.mc_simulations,1)),np.cumsum(samples,axis=1)],axis=1)
+            peaks=np.maximum.accumulate(curves,axis=1)
+            drawdowns=curves-peaks
+            monte_carlo[name]={'method':'IID bootstrap of chronological OOS trade R; order/dependence not preserved',
+              'simulations':int(args.mc_simulations),'trades_per_path':int(len(oos)),
+              'terminal_net_R_percentiles':{str(q):round(float(np.percentile(curves[:,-1],q)),2) for q in [5,25,50,75,95]},
+              'max_drawdown_R_percentiles':{str(q):round(float(np.percentile(drawdowns.min(axis=1),q)),2) for q in [5,25,50,75,95]},
+              'probability_terminal_net_R_positive_pct':round(float((curves[:,-1]>0).mean()*100),2)}
+        else:
+            monte_carlo[name]={'method':'IID bootstrap unavailable: no OOS trades','simulations':0}
     output={'instrument':'XAUUSD','source':'Dukascopy M1 BID/ASK research proxy; not IC Markets feed',
       'dataset_utc':{'first':m.index.min().isoformat(),'last':m.index.max().isoformat(),
         'm1_rows':int(len(m)),'complete_m5':int(len(m5)),'complete_m15':int(len(m15)),'complete_h1':int(len(h1))},
@@ -205,8 +235,10 @@ def main():
        'commission_swap':'NOT INCLUDED; IC Markets account type and contract/commission schedule required'},
       'rules':{'hybrid':'M15 and H1 EMA21/50 aligned; M5 EMA21 pullback/recovery, EMA9/21 alignment, RSI 52-68 BUY / 32-48 SELL, EMA200 filter',
        'baseline':'current dashboard EMA9/21, EMA200, RSI and M15/H1 direction'},
-      'results':results,'warning':'Research prototype only. No profitability claim. Dukascopy is not the IC Markets execution feed. OOS is chronological holdout, not a walk-forward test.'}
+      'results':results,'monte_carlo_oos':monte_carlo,'warning':'Research prototype only. No profitability claim. Dukascopy is not the IC Markets execution feed. OOS is chronological holdout, not a walk-forward test. IID bootstrap does not preserve trade dependence.'}
     Path(args.out).write_text(json.dumps(output,indent=2,default=str))
+    if trade_ledgers:
+        Path(args.out).with_name('trade-ledger.csv').write_text(pd.concat(trade_ledgers,ignore_index=True).to_csv(index=False))
     print(json.dumps(output,indent=2,default=str))
 if __name__=='__main__':
     main()
