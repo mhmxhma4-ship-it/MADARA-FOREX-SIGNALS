@@ -95,7 +95,7 @@ def main():
     hybrid_buy=bull15&bull1&(f.low_b<=f.ema21+0.20*f.atr14)&(f.close_b>f.ema9)&(f.ema9>f.ema21)&f.rsi14.between(52,68)&(f.close_b>f.ema200)
     hybrid_sell=bear15&bear1&(f.high_b>=f.ema21-0.20*f.atr14)&(f.close_b<f.ema9)&(f.ema9<f.ema21)&f.rsi14.between(32,48)&(f.close_b<f.ema200)
     base_buy=(f.ema9>f.ema21)&(f.close_b>f.ema200)&f.rsi14.between(52,69.999)&(f.close_15m>f.ema21_15m)&(f.ema21_1h>f.ema50_1h)
-    base_sell=(f.ema9<f.ema21)&(f.close_b<f.close_b.shift(0))&(f.close_b<f.ema200)&(f.rsi14>30)&(f.rsi14<=48)&(f.close_15m<f.ema21_15m)&(f.ema21_1h<f.ema50_1h)
+    base_sell=(f.ema9<f.ema21)&(f.close_b<f.ema200)&(f.rsi14>30)&(f.rsi14<=48)&(f.close_15m<f.ema21_15m)&(f.ema21_1h<f.ema50_1h)
     m1=m.reset_index()
     m1_ns=pd.to_datetime(m1.dt,utc=True).astype('int64').to_numpy()
     n=len(m1)
