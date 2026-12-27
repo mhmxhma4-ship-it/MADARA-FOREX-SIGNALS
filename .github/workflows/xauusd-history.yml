@@ -1,0 +1,70 @@
+name: MADARA GOLD Historical Data Validation
+
+on:
+  push:
+    branches:
+      - research/xauusd-history-pipeline
+    paths:
+      - ".github/workflows/xauusd-history.yml"
+      - "scripts/validate-xauusd-history.mjs"
+  workflow_dispatch:
+    inputs:
+      date_from:
+        description: "Start date UTC (inclusive)"
+        required: true
+        default: "2024-12-27"
+        type: string
+      date_to:
+        description: "End date UTC (exclusive)"
+        required: true
+        default: "2026-12-27"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: madara-gold-history-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  download-and-validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Download XAUUSD M1 bid candles
+        env:
+          DATE_FROM: ${{ inputs.date_from || '2024-12-27' }}
+          DATE_TO: ${{ inputs.date_to || '2026-12-27' }}
+        run: |
+          mkdir -p research-data
+          npx --yes dukascopy-node@1.52.0 -i xauusd -from "$DATE_FROM" -to "$DATE_TO" -t m1 -p bid -f csv -dir research-data -fn xauusd-m1-bid --cache --retries 3 --batch-size 5 --batch-pause 1500
+
+      - name: Download XAUUSD M1 ask candles
+        env:
+          DATE_FROM: ${{ inputs.date_from || '2024-12-27' }}
+          DATE_TO: ${{ inputs.date_to || '2026-12-27' }}
+        run: |
+          npx --yes dukascopy-node@1.52.0 -i xauusd -from "$DATE_FROM" -to "$DATE_TO" -t m1 -p ask -f csv -dir research-data -fn xauusd-m1-ask --cache --retries 3 --batch-size 5 --batch-pause 1500
+
+      - name: Validate data integrity and bid/ask alignment
+        env:
+          DATE_FROM: ${{ inputs.date_from || '2024-12-27' }}
+          DATE_TO: ${{ inputs.date_to || '2026-12-27' }}
+        run: node scripts/validate-xauusd-history.mjs research-data "$DATE_FROM" "$DATE_TO"
+
+      - name: Upload historical research dataset
+        uses: actions/upload-artifact@v4
+        with:
+          name: madara-gold-xauusd-m1-bid-ask
+          path: research-data/
+          if-no-files-found: error
+          retention-days: 14
