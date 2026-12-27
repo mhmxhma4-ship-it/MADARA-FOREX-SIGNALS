@@ -145,7 +145,7 @@ const OWNER_TELEGRAM_ID = String(process.env.OWNER_TELEGRAM_ID || CHAT_ID);
 async function showAdminMenu(chatId) {
   await telegramApi("sendMessage", {
     chat_id: chatId,
-    text: "🟢 <b>MADARA GOLD ADMIN</b>\\nZgjidh drejtimin e test notification. Vetem pronari mund t'i dergoje; testet nuk jane sinjale reale.",
+    text: "🟢 <b>MADARA GOLD ADMIN</b>\nZgjidh drejtimin e test notification. Vetem pronari mund t'i dergoje; testet nuk jane sinjale reale.",
     parse_mode: "HTML",
     reply_markup: {
       inline_keyboard: [[
@@ -181,7 +181,7 @@ async function runNotificationTest(chatId, side) {
     "⚠️ Enter slowly within the zones. Don't over-leverage.",
     "",
     "🧪 <b>TEST ONLY — NOT A REAL TRADING SIGNAL</b>"
-  ].join("\\n");
+  ].join("\n");
   await telegramApi("sendMessage", { chat_id: chatId, text: message, parse_mode: "HTML", disable_web_page_preview: true });
 }
 async function pollTelegramCommands() {
