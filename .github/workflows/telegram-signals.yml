@@ -1,8 +1,6 @@
 name: MADARA GOLD Telegram Signals
 
 on:
-  schedule:
-    - cron: "*/5 * * * *"
   workflow_dispatch:
     inputs:
       send_test:
