@@ -55,25 +55,32 @@ function formatSignalMessage(market) {
   const levels = market.levels;
   const indicators = market.indicators || {};
   const fmt = value => Number(value).toFixed(2);
-  const icon = side === "BUY" ? "🟢" : "🔴";
+  const isBuy = side === "BUY";
+  const icon = isBuy ? "🟢" : "🔴";
+  const title = isBuy ? "GOLD BUY" : "GOLD SELL";
   return [
-    "👑 <b>MADARA GOLD | VIP PREMIUM</b>",
+    "👑 <b>MADARA GOLD</b>",
+    "⚜️ <i>VIP PREMIUM SIGNAL</i>",
+    "━━━━━━━━━━━━━━━━━━",
+    `${icon} <b>${title} | XAUUSD</b>`,
     "",
-    `${icon} <b>GOLD ${side} — XAUUSD</b>`,
-    `<b>ENTRY:</b> ${fmt(levels.entry)}`,
+    "📍 <b>TRADE SETUP</b>",
+    `💰 ENTRY  <code>${fmt(levels.entry)}</code>`,
+    `🛑 STOP LOSS  <code>${fmt(levels.stopLoss)}</code>`,
     "",
-    `🛑 <b>STOP LOSS:</b> ${fmt(levels.stopLoss)}`,
+    "🎯 <b>TAKE PROFIT TARGETS</b>",
+    `🥇 TP1  <code>${fmt(levels.takeProfit1)}</code>`,
+    `🥈 TP2  <code>${fmt(levels.takeProfit2)}</code>`,
+    `🥉 TP3  <code>${fmt(levels.takeProfit3)}</code>`,
     "",
-    "<b>TAKE PROFIT</b>",
-    `🎯 TP1 @ ${fmt(levels.takeProfit1)}`,
-    `🎯 TP2 @ ${fmt(levels.takeProfit2)}`,
-    `🎯 TP3 @ ${fmt(levels.takeProfit3)}`,
+    "━━━━━━━━━━━━━━━━━━",
+    `📊 RSI(14): <code>${Number(indicators.rsi14).toFixed(1)}</code>  |  ATR(14): <code>${fmt(indicators.atr14)}</code>`,
+    `💹 BID: <code>${fmt(market.bid)}</code>  |  ASK: <code>${fmt(market.ask)}</code>`,
+    `↔️ SPREAD: <code>${fmt(market.spread)}</code>`,
     "",
-    `📊 RSI(14): ${Number(indicators.rsi14).toFixed(1)} | ATR(14): ${fmt(indicators.atr14)}`,
-    `💹 BID: ${fmt(market.bid)} | ASK: ${fmt(market.ask)} | Spread: ${fmt(market.spread)}`,
-    "",
-    "<i>MADARA GOLD • XAUUSD SIGNALS</i>"
-  ].join("\n");
+    "⚜️ <b>TRADE SMART • WIN BIG</b>",
+    "<i>MADARA GOLD | XAUUSD SIGNALS</i>"
+  ].join("\\n");
 }
 
 function validateMarket(market) {
@@ -161,19 +168,26 @@ async function runNotificationTest(side) {
   const stop = isBuy ? 3612.5 : 3627;
   const targets = isBuy ? [3630, 3632, 3635] : [3610, 3608, 3605];
   const fmt = value => Number(value).toFixed(2);
+  const icon = isBuy ? "🟢" : "🔴";
   const message = [
-    "👑 <b>MADARA GOLD | VIP PREMIUM</b>",
+    "👑 <b>MADARA GOLD</b>",
+    "⚜️ <i>VIP PREMIUM SIGNAL</i>",
+    "━━━━━━━━━━━━━━━━━━",
+    `🧪 ${icon} <b>TEST GOLD ${side} | XAUUSD</b>`,
     "",
-    `🧪 ${isBuy ? "🟢" : "🔴"} <b>TEST GOLD ${side} — XAUUSD</b>`,
-    `<b>ENTRY:</b> ${fmt(entry)}`,
-    `🛑 <b>STOP LOSS:</b> ${fmt(stop)}`,
-    "<b>TAKE PROFIT</b>",
-    `🎯 TP1 @ ${fmt(targets[0])}`,
-    `🎯 TP2 @ ${fmt(targets[1])}`,
-    `🎯 TP3 @ ${fmt(targets[2])}`,
+    "📍 <b>TRADE SETUP</b>",
+    `💰 ENTRY  <code>${fmt(entry)}</code>`,
+    `🛑 STOP LOSS  <code>${fmt(stop)}</code>`,
     "",
-    "🧪 <b>TEST ONLY — NOT A REAL TRADING SIGNAL</b>"
-  ].join("\n");
+    "🎯 <b>TAKE PROFIT TARGETS</b>",
+    `🥇 TP1  <code>${fmt(targets[0])}</code>`,
+    `🥈 TP2  <code>${fmt(targets[1])}</code>`,
+    `🥉 TP3  <code>${fmt(targets[2])}</code>`,
+    "",
+    "━━━━━━━━━━━━━━━━━━",
+    "🧪 <b>TEST ONLY — NOT A REAL TRADING SIGNAL</b>",
+    "⚜️ <i>MADARA GOLD | XAUUSD SIGNALS</i>"
+  ].join("\\n");
   await telegramApi("sendMessage", { chat_id: CHAT_ID, text: message, parse_mode: "HTML", disable_web_page_preview: true });
 }
 
