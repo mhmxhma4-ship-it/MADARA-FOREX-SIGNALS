@@ -23,7 +23,8 @@ function evaluateLiveSignal(market: Market, price: number, bid: number, ask: num
   const spreadTooHigh = atr14 > 0 && spread > atr14 * 0.2;
   const bullish = !spreadTooHigh && ema9 > ema21 && price > longTermEma && rsi14 >= 52 && rsi14 < 70 && trend15m === "BULLISH" && trend1h === "BULLISH";
   const bearish = !spreadTooHigh && ema9 < ema21 && price < longTermEma && rsi14 <= 48 && rsi14 > 30 && trend15m === "BEARISH" && trend1h === "BEARISH";
-  const signal: Market["signal"] = bullish ? "BUY" : bearish ? "SELL" : "WAIT";
+  const technicalSignal: Market["signal"] = bullish ? "BUY" : bearish ? "SELL" : "WAIT";
+  const signal: Market["signal"] = market.newsGuard?.blocked ? "WAIT" : technicalSignal;
   const confidence = signal === "WAIT" ? 0 : Math.min(90, Math.round(60 + Math.min(20, Math.abs(ema9 - ema21) / Math.max(atr14, 0.01) * 5) + Math.abs(rsi14 - 50) * 0.4));
 
   // Keep the original trade plan stable while the same setup remains active.
@@ -163,6 +164,7 @@ export default function Home() {
     });
 
     refresh();
+    const refreshTimer = window.setInterval(refresh, 60_000);
     connection.start()
       .then(async () => {
         if (!active) return;
@@ -182,6 +184,7 @@ export default function Home() {
 
     return () => {
       active = false;
+      window.clearInterval(refreshTimer);
       connection.stop();
     };
   }, [refresh]);
