@@ -16,6 +16,7 @@ type Props = {
     updatedAt: string;
     marketState?: string;
     quoteAgeSeconds?: number;
+    newsGuard?: { status: "CLEAR" | "BLOCKED" | "UNAVAILABLE"; reason: string; blocked: boolean; activeEvent?: { title: string; impact: string; ts: number; minutesUntil: number } | null; error?: string | null };
   } | null;
 };
 
@@ -103,7 +104,7 @@ export default function AdvancedPanel({ market }: Props) {
 
   const spreadTooHigh = market?.spread != null && market.spread > Number(maxSpread);
   const stale = market?.quoteAgeSeconds != null && market.quoteAgeSeconds > 30;
-  const safety = !market ? "WAITING FOR MARKET" : stale ? "STALE PRICE · BLOCK SIGNAL" : spreadTooHigh ? "SPREAD TOO HIGH · BLOCK SIGNAL" : market.signal === "WAIT" ? "NO CONFIRMED SETUP" : protectionOn ? "PROTECTIONS ENABLED" : "SIGNAL READY · REVIEW RISK";
+  const safety = !market ? "WAITING FOR MARKET" : market.newsGuard?.status === "UNAVAILABLE" ? "NEWS DATA UNAVAILABLE · SIGNALS BLOCKED" : market.newsGuard?.status === "BLOCKED" ? "USD NEWS WINDOW · SIGNALS BLOCKED" : stale ? "STALE PRICE · BLOCK SIGNAL" : spreadTooHigh ? "SPREAD TOO HIGH · BLOCK SIGNAL" : market.signal === "WAIT" ? "NO CONFIRMED SETUP" : protectionOn ? "PROTECTIONS ENABLED" : "SIGNAL READY · REVIEW RISK";
 
   return <section className="advanced-wrap">
     <div className="advanced-heading"><div><div className="panel-label">MADARA INTELLIGENCE ENGINE</div><h2>Advanced market analysis</h2></div><span className="chart-tag"><BrainCircuit size={15}/> RULE-BASED AI</span></div>
@@ -127,8 +128,9 @@ export default function AdvancedPanel({ market }: Props) {
       </article>
       <article className="panel advanced-card">
         <div className="advanced-card-title"><CalendarClock size={16}/> USD ECONOMIC CALENDAR <span className="journal-count">{news.length} events</span></div>
-        {newsError ? <div className="news-status"><AlertTriangle size={18}/><strong>CALENDAR UNAVAILABLE</strong></div> : newsLoading ? <div className="news-status">LOADING ECONOMIC EVENTS...</div> : <div className="news-status"><ShieldCheck size={18}/><strong>LIVE CALENDAR CONNECTED · NO API KEY</strong></div>}
-        {newsError && <p className="advanced-note">{newsError}. Sinjalet teknike nuk ndikohen nga lajme qe nuk mund te verifikohen.</p>}
+        {newsError || market?.newsGuard?.status === "UNAVAILABLE" ? <div className="news-status"><AlertTriangle size={18}/><strong>NEWS DATA UNAVAILABLE · SIGNALS BLOCKED</strong></div> : newsLoading ? <div className="news-status">LOADING ECONOMIC EVENTS...</div> : market?.newsGuard?.status === "BLOCKED" ? <div className="news-status"><AlertTriangle size={18}/><strong>USD NEWS WINDOW · BUY/SELL BLOCKED</strong></div> : <div className="news-status"><ShieldCheck size={18}/><strong>NEWS FILTER ACTIVE · NO BLOCKING EVENT</strong></div>}
+        {(newsError || market?.newsGuard?.error) && <p className="advanced-note">{newsError || market?.newsGuard?.error}. Per siguri, sistemi mban WAIT derisa kalendari te verifikohet.</p>}
+        {market?.newsGuard?.activeEvent && <div className="advanced-row"><span>ACTIVE PROTECTION</span><strong>{market.newsGuard.activeEvent.title} · {market.newsGuard.activeEvent.minutesUntil >= 0 ? `in ${market.newsGuard.activeEvent.minutesUntil} min` : `${Math.abs(market.newsGuard.activeEvent.minutesUntil)} min ago`}</strong></div>}
         {!newsError && news.slice(0, 7).map((event) => {
           const minutes = Math.round((event.ts * 1000 - Date.now()) / 60000);
           const activeWindow = minutes >= -15 && minutes <= 30;
@@ -141,7 +143,7 @@ export default function AdvancedPanel({ market }: Props) {
         <div className="advanced-row"><span>Last refresh</span><strong>{newsUpdated || "—"} · every 2 min</strong></div>
         <div className="advanced-row"><span>Market quote</span><strong>{market?.marketState?.toUpperCase() ?? "UNKNOWN"}</strong></div>
         <div className="advanced-row"><span>Quote age</span><strong>{market?.quoteAgeSeconds != null ? `${market.quoteAgeSeconds}s` : "—"}</strong></div>
-        <p className="advanced-note">Burimi: ShowMyTrades Economic Calendar. Kohet shfaqen sipas ores lokale te pajisjes. Ky panel jep paralajmerime; nuk e ndryshon automatikisht BUY/SELL/WAIT.</p>
+        <p className="advanced-note">Burimi: ShowMyTrades Economic Calendar. Filtri bllokon BUY/SELL 30 minuta para dhe 15 minuta pas lajmeve USD HIGH/MEDIUM. Nese kalendari nuk verifikohet, sinjali mbahet WAIT. Kohet shfaqen sipas ores lokale te pajisjes.</p>
       </article>
       <article className="panel advanced-card">
         <div className="advanced-card-title"><Activity size={16}/> WHY THIS SIGNAL?</div>
