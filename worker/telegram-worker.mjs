@@ -140,25 +140,49 @@ async function telegramApi(method, body) {
   if (!r.ok || !data.ok) throw new Error(data.description || `Telegram ${method} failed`);
   return data.result;
 }
+const OWNER_TELEGRAM_ID = String(process.env.OWNER_TELEGRAM_ID || CHAT_ID);
+
 async function showAdminMenu(chatId) {
   await telegramApi("sendMessage", {
     chat_id: chatId,
-    text: "🟢 <b>MADARA GOLD ADMIN</b>\\nZgjidh nje test per njoftimet. Keto jane vetem simulime, nuk jane sinjale reale.",
+    text: "🟢 <b>MADARA GOLD ADMIN</b>\\nZgjidh drejtimin e test notification. Vetem pronari mund t'i dergoje; testet nuk jane sinjale reale.",
     parse_mode: "HTML",
-    reply_markup: { inline_keyboard: [[{ text: "🧪 TEST NOTIFICATIONS", callback_data: "madara_test_notifications" }]] }
+    reply_markup: {
+      inline_keyboard: [[
+        { text: "🟢 TEST BUY", callback_data: "madara_test_buy" },
+        { text: "🔴 TEST SELL", callback_data: "madara_test_sell" }
+      ]]
+    }
   });
 }
-async function runNotificationTest(chatId) {
-  const stamp = new Date().toISOString();
-  const messages = [
-    "🧪 🟢 <b>TEST BUY — XAUUSD</b>\\nKy eshte vetem test i Telegramit. Nuk eshte sinjal real dhe nuk hap trade.",
-    "🧪 🔴 <b>TEST SELL — XAUUSD</b>\\nKy eshte vetem test i Telegramit. Nuk eshte sinjal real dhe nuk hap trade.",
-    "🧪 ⚪ <b>TEST CLOSE — XAUUSD</b>\\nKy eshte vetem test i Telegramit. Nuk eshte mbyllje e nje trade real."
-  ];
-  for (const message of messages) {
-    await telegramApi("sendMessage", { chat_id: chatId, text: message, parse_mode: "HTML" });
-  }
-  await telegramApi("sendMessage", { chat_id: chatId, text: `✅ <b>TESTI PERFUNDOI</b>\\n3 njoftime prove u derguan.\\n<code>${stamp}</code>`, parse_mode: "HTML" });
+
+async function runNotificationTest(chatId, side) {
+  const isBuy = side === "BUY";
+  const entryLow = isBuy ? 3620.0 : 3612.5;
+  const entryHigh = isBuy ? 3627.0 : 3620.0;
+  const stop = isBuy ? 3612.5 : 3627.0;
+  const targets = isBuy ? [3630, 3632, 3635, 3639] : [3610, 3608, 3605, 3601];
+  const fmt = value => Number(value).toFixed(1);
+  const message = [
+    "👑 <b>MADARA GOLD | VIP PREMIUM</b>",
+    "",
+    `🧪 ${isBuy ? "🟢" : "🔴"} <b>TEST GOLD ${side} — XAUUSD</b>`,
+    "",
+    `<b>ENTRY ZONE:</b> ${fmt(entryLow)} – ${fmt(entryHigh)}`,
+    "",
+    `🛑 <b>STOP LOSS:</b> ${fmt(stop)}`,
+    "",
+    "<b>TAKE PROFIT</b>",
+    `🎯 TP1 @ ${fmt(targets[0])}`,
+    `🎯 TP2 @ ${fmt(targets[1])}`,
+    `🎯 TP3 @ ${fmt(targets[2])}`,
+    `🎯 TP4 @ ${fmt(targets[3])}`,
+    "",
+    "⚠️ Enter slowly within the zones. Don't over-leverage.",
+    "",
+    "🧪 <b>TEST ONLY — NOT A REAL TRADING SIGNAL</b>"
+  ].join("\\n");
+  await telegramApi("sendMessage", { chat_id: chatId, text: message, parse_mode: "HTML", disable_web_page_preview: true });
 }
 async function pollTelegramCommands() {
   let offset = -1;
@@ -171,14 +195,15 @@ async function pollTelegramCommands() {
         offset = update.update_id + 1;
         const chatId = String(update.message?.chat?.id ?? update.callback_query?.message?.chat?.id ?? "");
         const userId = String(update.message?.from?.id ?? update.callback_query?.from?.id ?? "");
-        if (chatId !== String(CHAT_ID) || userId !== String(CHAT_ID)) continue;
+        if (chatId !== String(CHAT_ID) || userId !== OWNER_TELEGRAM_ID) continue;
         const text = update.message?.text || "";
         if (text === "/start" || text === "/admin" || text === "/test") {
           await showAdminMenu(chatId);
         }
-        if (update.callback_query?.data === "madara_test_notifications") {
-          await telegramApi("answerCallbackQuery", { callback_query_id: update.callback_query.id, text: "Po dergoj testet..." });
-          await runNotificationTest(chatId);
+        if (update.callback_query?.data === "madara_test_buy" || update.callback_query?.data === "madara_test_sell") {
+          const side = update.callback_query.data === "madara_test_buy" ? "BUY" : "SELL";
+          await telegramApi("answerCallbackQuery", { callback_query_id: update.callback_query.id, text: `Po dergoj TEST ${side}...` });
+          await runNotificationTest(chatId, side);
         }
       }
     } catch (e) {
