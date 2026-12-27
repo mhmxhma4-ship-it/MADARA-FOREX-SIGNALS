@@ -155,7 +155,7 @@ async function showAdminMenu(chatId) {
   });
 }
 
-async function runNotificationTest(chatId, side) {
+async function runNotificationTest(side) {
   const isBuy = side === "BUY";
   const entry = isBuy ? 3623.5 : 3616.25;
   const stop = isBuy ? 3612.5 : 3627;
@@ -174,7 +174,7 @@ async function runNotificationTest(chatId, side) {
     "",
     "🧪 <b>TEST ONLY — NOT A REAL TRADING SIGNAL</b>"
   ].join("\n");
-  await telegramApi("sendMessage", { chat_id: chatId, text: message, parse_mode: "HTML", disable_web_page_preview: true });
+  await telegramApi("sendMessage", { chat_id: CHAT_ID, text: message, parse_mode: "HTML", disable_web_page_preview: true });
 }
 
 async function pollTelegramCommands() {
@@ -191,14 +191,26 @@ async function pollTelegramCommands() {
       for (const update of updates) {
         offset = update.update_id + 1;
         const chatId = String(update.message?.chat?.id ?? update.callback_query?.message?.chat?.id ?? "");
+        const chatType = update.message?.chat?.type ?? update.callback_query?.message?.chat?.type ?? "";
         const userId = String(update.message?.from?.id ?? update.callback_query?.from?.id ?? "");
-        if (chatId !== String(CHAT_ID) || userId !== OWNER_TELEGRAM_ID) continue;
+
+        // Admin commands are accepted only from the owner's private chat.
+        // CHAT_ID remains the signal destination and may be a channel ID.
+        if (chatType !== "private" || userId !== OWNER_TELEGRAM_ID || chatId !== OWNER_TELEGRAM_ID) {
+          console.log("Ignored non-owner or non-private Telegram command/update.");
+          continue;
+        }
+
         const command = update.message?.text || "";
-        if (command === "/start" || command === "/admin" || command === "/test") await showAdminMenu(chatId);
+        if (command === "/start" || command === "/admin" || command === "/test") {
+          await showAdminMenu(chatId);
+          console.log("Admin menu sent to owner private chat.");
+        }
         if (update.callback_query?.data === "madara_test_buy" || update.callback_query?.data === "madara_test_sell") {
           const side = update.callback_query.data === "madara_test_buy" ? "BUY" : "SELL";
-          await telegramApi("answerCallbackQuery", { callback_query_id: update.callback_query.id, text: `Po dergoj TEST ${side}...` });
-          await runNotificationTest(chatId, side);
+          await telegramApi("answerCallbackQuery", { callback_query_id: update.callback_query.id, text: `Po dergoj TEST ${side} ne kanal...` });
+          await runNotificationTest(side);
+          console.log("Test notification sent to configured channel:", side);
         }
       }
     } catch (error) {
