@@ -87,7 +87,8 @@ def main():
     for tf,tag in ((m15,'15m'),(h1,'1h')):
         x=tf[['close_b','ema21','ema50']].reset_index().rename(columns={
             'dt':'time','close_b':f'close_{tag}','ema21':f'ema21_{tag}','ema50':f'ema50_{tag}'})
-        f=pd.merge_asof(f.sort_values('time'),x.sort_values('time'),on='time',direction='backward')
+        tolerance=pd.Timedelta(minutes=30) if tag=='15m' else pd.Timedelta(hours=2)
+        f=pd.merge_asof(f.sort_values('time'),x.sort_values('time'),on='time',direction='backward',tolerance=tolerance)
     bull15=(f.close_15m>f.ema21_15m)&(f.ema21_15m>f.ema50_15m)
     bear15=(f.close_15m<f.ema21_15m)&(f.ema21_15m<f.ema50_15m)
     bull1=(f.close_1h>f.ema21_1h)&(f.ema21_1h>f.ema50_1h)
