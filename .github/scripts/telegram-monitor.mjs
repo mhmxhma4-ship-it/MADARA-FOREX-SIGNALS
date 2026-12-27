@@ -52,9 +52,9 @@ function atr(candles, period = 14) {
   return ranges.reduce((sum, value) => sum + value, 0) / ranges.length;
 }
 
-function parseCandles(data) {
+function parseCandles(data, intervalSeconds, nowSeconds) {
   const bars = Array.isArray(data?.bars) ? data.bars : [];
-  return bars.map((bar) => ({
+  const parsed = bars.map((bar) => ({
     time: Math.floor(new Date(bar.openTime).getTime() / 1000),
     open: Number(bar.open),
     high: Number(bar.high),
@@ -62,8 +62,12 @@ function parseCandles(data) {
     close: Number(bar.close),
   })).filter((c) =>
     Number.isFinite(c.time) && Number.isFinite(c.open) &&
-    Number.isFinite(c.high) && Number.isFinite(c.low) && Number.isFinite(c.close)
+    Number.isFinite(c.high) && Number.isFinite(c.low) && Number.isFinite(c.close) &&
+    c.open > 0 && c.low > 0 && c.high >= Math.max(c.open, c.close, c.low) &&
+    c.low <= Math.min(c.open, c.close, c.high)
   ).sort((a, b) => a.time - b.time);
+  const unique = parsed.filter((c, i) => i === 0 || c.time > parsed[i - 1].time);
+  return unique.filter((c) => c.time + intervalSeconds <= nowSeconds);
 }
 
 async function getMarketSignal() {
@@ -74,18 +78,29 @@ async function getMarketSignal() {
     json(`${API}/XAUUSD/ohlc?interval=1h&limit=120`),
   ]);
 
-  const five = parseCandles(fiveData);
-  const fifteen = parseCandles(fifteenData);
-  const hour = parseCandles(hourData);
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  const five = parseCandles(fiveData, 5 * 60, nowSeconds);
+  const fifteen = parseCandles(fifteenData, 15 * 60, nowSeconds);
+  const hour = parseCandles(hourData, 60 * 60, nowSeconds);
   if (five.length < 30) throw new Error("Not enough 5-minute candles.");
-  if (fifteen.length < 30 || hour.length < 30) throw new Error("Not enough 15-minute or 1-hour candles.");
+  if (fifteen.length < 30 || hour.length < 30) throw new Error("Not enough completed 15-minute or 1-hour candles.");
+  const assertFresh = (items, intervalSeconds, label) => {
+    const age = nowSeconds - (items.at(-1).time + intervalSeconds);
+    if (age < 0 || age > intervalSeconds * 2) throw new Error(`Latest completed ${label} candle is stale.`);
+  };
+  assertFresh(five, 5 * 60, "5m");
+  assertFresh(fifteen, 15 * 60, "15m");
+  assertFresh(hour, 60 * 60, "1h");
 
   const price = Number(tick.mid);
   const bid = Number(tick.bid);
   const ask = Number(tick.ask);
-  const age = Number(tick.quoteAgeSeconds ?? 0);
+  const age = Number(tick.quoteAgeSeconds);
   if (!Number.isFinite(price) || price <= 0) throw new Error("Invalid XAUUSD quote.");
-  if (age > 30) throw new Error("XAUUSD quote is stale.");
+  if (!Number.isFinite(age) || age < 0 || age > 30) throw new Error("XAUUSD quote is stale or has no verifiable timestamp.");
+  if (!Number.isFinite(bid) || !Number.isFinite(ask) || bid <= 0 || ask <= bid) {
+    throw new Error("XAUUSD live BID/ASK spread is unavailable or invalid.");
+  }
 
   const closes = five.map(c => c.close);
   const fast = ema(closes.slice(-80), 9);
@@ -102,8 +117,8 @@ async function getMarketSignal() {
   const bearish15 = closes15.at(-1) < trend15;
   const bullish1h = trend1hFast > trend1hSlow;
   const bearish1h = trend1hFast < trend1hSlow;
-  const spread = Number.isFinite(bid) && Number.isFinite(ask) ? ask - bid : Number(tick.spread);
-  const spreadTooHigh = Number.isFinite(spread) && volatility > 0 && spread > volatility * 0.2;
+  const spread = ask - bid;
+  const spreadTooHigh = volatility > 0 && spread > volatility * 0.2;
   const bullish = !spreadTooHigh && fast > medium && price > longTerm &&
     momentum >= 52 && momentum < 70 && bullish15 && bullish1h;
   const bearish = !spreadTooHigh && fast < medium && price < longTerm &&
