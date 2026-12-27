@@ -13,6 +13,7 @@ type Market = {
   indicators: { ema9: number; ema21: number; ema50: number; ema200?: number; rsi14: number; atr14: number; ema21_15m: number; ema21_1h: number; ema50_1h: number; trend15m: "BULLISH" | "BEARISH" | "NEUTRAL"; trend1h: "BULLISH" | "BEARISH" | "NEUTRAL" };
   levels: { support: number; resistance: number; entry: number | null; stopLoss: number | null; takeProfit1: number | null; takeProfit2: number | null; takeProfit3: number | null };
   candles: Candle[]; updatedAt: string; source: string; bid?: number; ask?: number; spread?: number; quoteAgeSeconds?: number; marketState?: string;
+  newsGuard?: { status: "CLEAR" | "BLOCKED" | "UNAVAILABLE"; reason: string; blocked: boolean; activeEvent?: { title: string; impact: string; ts: number; minutesUntil: number } | null; error?: string | null };
 };
 
 function evaluateLiveSignal(market: Market, price: number, bid: number, ask: number) {
