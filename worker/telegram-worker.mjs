@@ -80,7 +80,7 @@ function formatSignalMessage(market) {
     "",
     "⚜️ <b>TRADE SMART • WIN BIG</b>",
     "<i>MADARA GOLD | XAUUSD SIGNALS</i>"
-  ].join("\\n");
+  ].join("\n");
 }
 
 function validateMarket(market) {
@@ -187,7 +187,7 @@ async function runNotificationTest(side) {
     "━━━━━━━━━━━━━━━━━━",
     "🧪 <b>TEST ONLY — NOT A REAL TRADING SIGNAL</b>",
     "⚜️ <i>MADARA GOLD | XAUUSD SIGNALS</i>"
-  ].join("\\n");
+  ].join("\n");
   await telegramApi("sendMessage", { chat_id: CHAT_ID, text: message, parse_mode: "HTML", disable_web_page_preview: true });
 }
 
