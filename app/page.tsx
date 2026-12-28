@@ -21,8 +21,16 @@ function evaluateLiveSignal(market: Market, price: number, bid: number, ask: num
   const longTermEma = ema200 ?? ema50;
   const spread = Number.isFinite(bid) && Number.isFinite(ask) ? ask - bid : market.spread ?? 0;
   const spreadTooHigh = atr14 > 0 && spread > atr14 * 0.2;
-  const bullish = !spreadTooHigh && ema9 > ema21 && price > longTermEma && rsi14 >= 52 && rsi14 < 70 && trend15m === "BULLISH" && trend1h === "BULLISH";
-  const bearish = !spreadTooHigh && ema9 < ema21 && price < longTermEma && rsi14 <= 48 && rsi14 > 30 && trend15m === "BEARISH" && trend1h === "BEARISH";
+  // Keep the long-term direction and spread guard, but do not require BOTH
+  // higher timeframes or a narrow RSI window: those gates can miss strong trends.
+  const bullishAlignment = trend15m === "BULLISH" || trend1h === "BULLISH";
+  const bearishAlignment = trend15m === "BEARISH" || trend1h === "BEARISH";
+  const bullishContinuation = price > longTermEma && ema9 > ema21 && bullishAlignment && rsi14 >= 48 && rsi14 <= 85;
+  const bearishContinuation = price < longTermEma && ema9 < ema21 && bearishAlignment && rsi14 >= 15 && rsi14 <= 52;
+  const bullishBreakout = market.levels.resistance > 0 && price > market.levels.resistance && price > longTermEma && ema9 >= ema21 && bullishAlignment && rsi14 >= 50 && rsi14 <= 85;
+  const bearishBreakout = market.levels.support > 0 && price < market.levels.support && price < longTermEma && ema9 <= ema21 && bearishAlignment && rsi14 >= 15 && rsi14 <= 50;
+  const bullish = !spreadTooHigh && (bullishContinuation || bullishBreakout);
+  const bearish = !spreadTooHigh && (bearishContinuation || bearishBreakout);
   const technicalSignal: Market["signal"] = bullish ? "BUY" : bearish ? "SELL" : "WAIT";
   const signal: Market["signal"] = market.newsGuard?.blocked ? "WAIT" : technicalSignal;
   const confidence = signal === "WAIT" ? 0 : Math.min(90, Math.round(60 + Math.min(20, Math.abs(ema9 - ema21) / Math.max(atr14, 0.01) * 5) + Math.abs(rsi14 - 50) * 0.4));
