@@ -5,3 +5,9 @@
 @media(max-width:850px){.wrap{flex-basis:clamp(150px,30vw,250px);height:clamp(200px,36vw,280px);margin-right:0}}
 @media(max-width:540px){.wrap{position:absolute;right:-10px;top:24px;width:43vw;height:220px;opacity:.92;margin:0}.label{font-size:6px;bottom:4px;right:8px}.art{filter:drop-shadow(0 0 12px rgba(27,255,113,.24))}}
 @media(prefers-reduced-motion:reduce){.art{filter:none}}
+
+:global(.hero){position:relative;overflow:hidden}
+:global(.hero-copy){position:relative;z-index:2;max-width:45%}
+:global(.hero-meta){position:relative;z-index:2}
+@media(max-width:850px){:global(.hero-copy){max-width:45%}}
+@media(max-width:540px){:global(.hero-copy){max-width:70%}:global(.hero h1){font-size:clamp(28px,8vw,38px)}:global(.hero p){max-width:220px;font-size:11px}}
