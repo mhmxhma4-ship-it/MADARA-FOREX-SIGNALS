@@ -64,3 +64,51 @@ button:active,.icon-btn:active,.journal-clear:active{transform:translateY(1px);f
 .panel{transition:border-color .22s ease,box-shadow .22s ease,transform .22s ease}
 .panel:focus-within{border-color:rgba(70,255,145,.48);box-shadow:0 0 0 1px rgba(70,255,145,.08),0 0 22px rgba(27,255,111,.08)}
 @media(prefers-reduced-motion:reduce){.touch-fx{display:none}.panel{transition:none}}
+
+
+/* MADARA decorative cyber atmosphere — visual only */
+.matrix-theme{isolation:isolate;overflow:clip}
+.matrix-theme:before{
+  content:"";position:fixed;z-index:-1;pointer-events:none;
+  width:clamp(150px,24vw,310px);height:clamp(150px,24vw,310px);
+  right:-65px;top:17vh;border-radius:50%;
+  border:1px solid rgba(57,255,139,.24);
+  background:radial-gradient(circle at 35% 35%,rgba(75,255,151,.17),rgba(8,70,34,.10) 34%,rgba(2,12,7,.02) 62%,transparent 70%);
+  box-shadow:inset 0 0 34px rgba(49,255,132,.13),0 0 42px rgba(30,255,112,.09);
+  animation:madara-orb-float 10s ease-in-out infinite;
+}
+.matrix-theme:after{
+  content:"";position:fixed;z-index:2;pointer-events:none;left:0;right:0;top:-12%;
+  height:1px;opacity:.34;
+  background:linear-gradient(90deg,transparent,rgba(63,255,139,.8),rgba(216,173,88,.42),transparent);
+  box-shadow:0 0 14px rgba(54,255,138,.55);
+  animation:madara-laser-scan 13s linear infinite;
+}
+@keyframes madara-orb-float{
+  0%,100%{transform:translate3d(0,0,0) rotate(0deg)}
+  50%{transform:translate3d(-12px,22px,0) rotate(12deg)}
+}
+@keyframes madara-laser-scan{
+  0%{top:-12%;opacity:0}
+  8%{opacity:.34}
+  88%{opacity:.22}
+  100%{top:112%;opacity:0}
+}
+.panel{position:relative;overflow:hidden}
+.panel:before{
+  content:"";position:absolute;inset:0;pointer-events:none;opacity:.38;
+  background:linear-gradient(115deg,transparent 0%,rgba(58,255,139,.035) 46%,transparent 58%);
+  transform:translateX(-110%);animation:madara-panel-sheen 12s ease-in-out infinite;
+}
+@keyframes madara-panel-sheen{
+  0%,65%{transform:translateX(-110%)}
+  85%,100%{transform:translateX(110%)}
+}
+@media(max-width:650px){
+  .matrix-theme:before{right:-105px;top:13vh;opacity:.65}
+  .matrix-theme:after{animation-duration:17s}
+  .panel:before{animation:none}
+}
+@media(prefers-reduced-motion:reduce){
+  .matrix-theme:before,.matrix-theme:after,.panel:before{animation:none}
+}
