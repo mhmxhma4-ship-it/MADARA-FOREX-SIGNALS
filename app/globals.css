@@ -55,3 +55,12 @@ footer{border-top:1px solid rgba(47,166,88,.18)}
 footer b,.gold-text{color:#d0ad5d!important}
 @media(max-width:540px){.matrix-rain{opacity:.23}.hero h1{letter-spacing:-1.5px}.stats-grid>.panel{border-radius:4px}.chart-panel,.levels-panel,.indicators-panel,.advanced-card{border-radius:4px}}
 @media(prefers-reduced-motion:reduce){.matrix-rain{opacity:.12}}
+
+
+/* Interactive cyber touch feedback */
+.touch-fx{position:fixed;inset:0;z-index:80;pointer-events:none;width:100%;height:100%;mix-blend-mode:screen}
+button,a,[role="button"],input,select{ -webkit-tap-highlight-color:transparent; }
+button:active,.icon-btn:active,.journal-clear:active{transform:translateY(1px);filter:brightness(1.35);box-shadow:0 0 18px rgba(55,255,133,.24)}
+.panel{transition:border-color .22s ease,box-shadow .22s ease,transform .22s ease}
+.panel:focus-within{border-color:rgba(70,255,145,.48);box-shadow:0 0 0 1px rgba(70,255,145,.08),0 0 22px rgba(27,255,111,.08)}
+@media(prefers-reduced-motion:reduce){.touch-fx{display:none}.panel{transition:none}}
