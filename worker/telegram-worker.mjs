@@ -137,13 +137,18 @@ async function pollDashboard() {
       latestSignal = market.signal;
       latestPrice = market.price;
 
-      // Establish a baseline after startup/restart; never replay an old signal.
+      // On startup, send the currently active BUY/SELL once so a fresh signal
+      // already visible on the dashboard is not silently skipped.
       if (lastSuccessfulSignal === null) {
         lastSuccessfulSignal = market.signal;
         console.log("Dashboard signal baseline:", market.signal, "price:", market.price);
+        if (market.signal === "BUY" || market.signal === "SELL") {
+          await sendTelegram(formatSignalMessage(market));
+          console.log("Telegram startup signal sent:", market.signal, "price:", market.price);
+        }
       } else if (market.signal !== lastSuccessfulSignal) {
         const previous = lastSuccessfulSignal;
-        // Only new BUY/SELL signals are sent. WAIT and CLOSE notifications are never sent.
+        // Only BUY/SELL signals are sent. WAIT and CLOSE notifications are never sent.
         if (market.signal === "BUY" || market.signal === "SELL") {
           await sendTelegram(formatSignalMessage(market));
           console.log("Telegram signal sent:", market.signal, "price:", market.price);
