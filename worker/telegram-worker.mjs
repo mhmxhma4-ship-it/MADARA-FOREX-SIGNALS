@@ -4,7 +4,7 @@ const TOKEN = process.env.TELEGRAM_BOT_TOKEN;
 const CHAT_ID = process.env.TELEGRAM_CHAT_ID;
 const PORT = Number(process.env.PORT || 3000);
 const OWNER_TELEGRAM_ID = String(process.env.OWNER_TELEGRAM_ID || CHAT_ID);
-const DEFAULT_DASHBOARD_URL = "https://madara-forex-signals-gqd6b9flp-keli-leli.vercel.app";
+const DEFAULT_DASHBOARD_URL = "https://madara-forex-signals-bvlwcc2jm-keli-leli.vercel.app";
 function resolveDashboardOrigin(value) {
   const raw = String(value || DEFAULT_DASHBOARD_URL).trim();
   const candidate = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
