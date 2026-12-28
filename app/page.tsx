@@ -144,7 +144,9 @@ export default function Home() {
       });
       setMarket(current => current ? {
         ...current,
-        ...evaluateLiveSignal(current, price, bid, ask),
+        // Live ticks update execution prices only; signal decisions come from
+        // the server's freshly validated completed-candle analysis.
+        signal: current.signal, confidence: current.confidence, levels: current.levels,
         price, bid, ask,
         spread: Number.isFinite(bid) && Number.isFinite(ask) ? ask - bid : Number(tick.spread),
         change: price * Number(tick.dayDiffPercent ?? current.changePercent) / 100,
@@ -197,7 +199,9 @@ export default function Home() {
         setLiveTick({ mid: price, bid, ask, dayDiffPercent, timestamp: receivedAt });
         setMarket(current => current ? {
           ...current,
-          ...evaluateLiveSignal(current, price, bid, ask),
+          // Live ticks update execution prices only; signal decisions come from
+        // the server's freshly validated completed-candle analysis.
+        signal: current.signal, confidence: current.confidence, levels: current.levels,
           price, bid, ask, spread: ask - bid,
           change: price * dayDiffPercent / 100,
           changePercent: dayDiffPercent,
