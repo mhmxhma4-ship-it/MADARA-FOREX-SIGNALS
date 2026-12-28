@@ -140,7 +140,7 @@ export async function GET() {
     const fast = ema(closes.slice(-80), 9);
     const medium = ema(closes.slice(-100), 21);
     const slow = ema(closes.slice(-100), 50);
-    const longTerm = ema(closes.slice(-200), 200);
+    const longTerm = ema(closes, 200);
     const momentum = rsi(closes);
     const volatility = atr(candles);
     if (!Number.isFinite(volatility) || volatility <= 0) {
@@ -164,20 +164,27 @@ export async function GET() {
     const priorRange = candles.slice(-13, -1);
     const priorResistance = priorRange.length ? Math.max(...priorRange.map(c => c.high)) : 0;
     const priorSupport = priorRange.length ? Math.min(...priorRange.map(c => c.low)) : 0;
-    const bullishTrend = price > longTerm && fast > medium && medium > slow && slow > longTerm;
-    const bearishTrend = price < longTerm && fast < medium && medium < slow && slow < longTerm;
-    const notOverextended = Math.abs(price - medium) <= volatility * 1.8;
-    const bullishContinuation = bullishTrend && bullishAlignment && momentum >= 52 && momentum <= 68 && notOverextended;
-    const bearishContinuation = bearishTrend && bearishAlignment && momentum >= 32 && momentum <= 48 && notOverextended;
-    const bullishBreakout = priorResistance > 0 && price > priorResistance && bullishTrend && bullishAlignment && momentum >= 52 && momentum <= 68 && notOverextended;
-    const bearishBreakout = priorSupport > 0 && price < priorSupport && bearishTrend && bearishAlignment && momentum >= 32 && momentum <= 48 && notOverextended;
+    const lastClosed = candles[candles.length - 1];
+    const previousClosed = candles[candles.length - 2];
+    const signalPrice = lastClosed.close;
+    const bullishTrend = signalPrice > longTerm && fast > medium && medium > slow && slow > longTerm;
+    const bearishTrend = signalPrice < longTerm && fast < medium && medium < slow && slow < longTerm;
+    // Require two completed 5m closes to hold the fast/medium trend direction.
+    const candleConfirmBuy = lastClosed.close > lastClosed.open && previousClosed.close > previousClosed.open &&
+      lastClosed.close > medium && previousClosed.close > medium;
+    const candleConfirmSell = lastClosed.close < lastClosed.open && previousClosed.close < previousClosed.open &&
+      lastClosed.close < medium && previousClosed.close < medium;
+    const notOverextended = Math.abs(signalPrice - medium) <= volatility * 1.5;
+    const bullishContinuation = bullishTrend && bullishAlignment && momentum >= 52 && momentum <= 66 && candleConfirmBuy && notOverextended;
+    const bearishContinuation = bearishTrend && bearishAlignment && momentum >= 34 && momentum <= 48 && candleConfirmSell && notOverextended;
+    const bullishBreakout = priorResistance > 0 && signalPrice > priorResistance && bullishTrend && bullishAlignment && momentum >= 52 && momentum <= 66 && candleConfirmBuy && notOverextended;
+    const bearishBreakout = priorSupport > 0 && signalPrice < priorSupport && bearishTrend && bearishAlignment && momentum >= 34 && momentum <= 48 && candleConfirmSell && notOverextended;
     const bullish = !spreadTooHigh && (bullishContinuation || bullishBreakout);
     const bearish = !spreadTooHigh && (bearishContinuation || bearishBreakout);
     const technicalSignal = bullish ? "BUY" : bearish ? "SELL" : "WAIT";
     const signal = newsGuard.blocked ? "WAIT" : technicalSignal;
-    const momentumQuality = signal === "BUY" ? 10 - Math.abs(momentum - 60) * 0.5 : signal === "SELL" ? 10 - Math.abs(momentum - 40) * 0.5 : 0;
-    const trendSeparation = Math.min(15, Math.abs(fast - medium) / Math.max(volatility, 0.01) * 8);
-    const confidence = signal === "WAIT" ? 0 : Math.max(70, Math.min(95, Math.round(70 + trendSeparation + Math.max(0, momentumQuality))));
+    // This is a rule-confluence score, NOT a probability of winning.
+    const confidence = signal === "WAIT" ? 0 : 100;
     const recent = candles.slice(-60);
     const range = recent.slice(-12);
     const support = Math.min(...range.map(c => c.low));
