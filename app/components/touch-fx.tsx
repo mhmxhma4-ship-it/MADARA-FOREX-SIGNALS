@@ -14,7 +14,6 @@ export default function TouchFx() {
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let width = 0, height = 0, raf = 0;
     let particles: Particle[] = [];
-    let rings: {x:number;y:number;r:number;life:number;max:number}[] = [];
     let lastTrail = 0;
 
     const resize = () => {
@@ -24,52 +23,42 @@ export default function TouchFx() {
       canvas.style.width = width+"px"; canvas.style.height = height+"px";
       ctx.setTransform(dpr,0,0,dpr,0,0);
     };
-    const burst = (x:number,y:number, strong:boolean) => {
-      const count = strong ? 24 : 9;
-      for(let i=0;i<count;i++){
-        const angle = Math.PI*2*i/count + Math.random()*.25;
-        const speed = strong ? 1.1+Math.random()*3.2 : .25+Math.random()*1.25;
-        particles.push({x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:strong?1:.82,size:strong?1+Math.random()*2.2:1+Math.random()*1.4});
-      }
-      if(strong) rings.push({x,y,r:2,life:1,max:42+Math.random()*24});
-      if(particles.length>220) particles=particles.slice(-220);
-      if(rings.length>12) rings=rings.slice(-12);
-      if(!raf) raf=requestAnimationFrame(draw);
-    };
     const draw = () => {
       ctx.clearRect(0,0,width,height);
       particles=particles.filter(p=>p.life>.04);
       for(const p of particles){
-        p.x+=p.vx; p.y+=p.vy; p.vx*=.97; p.vy*=.97; p.life-=.035;
-        ctx.globalAlpha=Math.max(0,p.life)*.85;
-        ctx.fillStyle="#55ff9b"; ctx.shadowColor="#22ff77"; ctx.shadowBlur=12;
-        ctx.fillRect(p.x,p.y,p.size,p.size);
-      }
-      rings=rings.filter(r=>r.life>.03);
-      for(const r of rings){
-        r.r+=(r.max-r.r)*.16; r.life-=.055;
-        ctx.globalAlpha=r.life*.8; ctx.strokeStyle="#65ffab"; ctx.lineWidth=1.2;
-        ctx.shadowColor="#20ff78"; ctx.shadowBlur=16;
-        ctx.beginPath(); ctx.arc(r.x,r.y,r.r,0,Math.PI*2); ctx.stroke();
-        ctx.beginPath(); ctx.arc(r.x,r.y,Math.max(1,r.r*.58),0,Math.PI*2); ctx.stroke();
+        p.x+=p.vx; p.y+=p.vy; p.vx*=.96; p.vy*=.96; p.life-=.025;
+        ctx.globalAlpha=Math.max(0,p.life)*.72;
+        ctx.fillStyle="#55ff9b"; ctx.shadowColor="#22ff77"; ctx.shadowBlur=14;
+        ctx.beginPath(); ctx.arc(p.x,p.y,p.size,0,Math.PI*2); ctx.fill();
       }
       ctx.globalAlpha=1; ctx.shadowBlur=0;
-      if(particles.length||rings.length) raf=requestAnimationFrame(draw); else raf=0;
+      if(particles.length) raf=requestAnimationFrame(draw); else raf=0;
     };
-    const onDown=(event:PointerEvent)=>{ if(reduceMotion)return; burst(event.clientX,event.clientY,true); };
     const onMove=(event:PointerEvent)=>{
       if(reduceMotion) return;
       const now=performance.now();
       if(now-lastTrail<12)return;
-      lastTrail=now; burst(event.clientX,event.clientY,false);
+      lastTrail=now;
+      const count=event.pointerType==="touch"?3:2;
+      for(let i=0;i<count;i++){
+        particles.push({
+          x:event.clientX+(Math.random()-.5)*7,
+          y:event.clientY+(Math.random()-.5)*7,
+          vx:(Math.random()-.5)*.65,
+          vy:(Math.random()-.5)*.65,
+          life:.9+Math.random()*.1,
+          size:1.2+Math.random()*1.8
+        });
+      }
+      if(particles.length>180) particles=particles.slice(-180);
+      if(!raf) raf=requestAnimationFrame(draw);
     };
     resize();
     window.addEventListener("resize",resize);
-    window.addEventListener("pointerdown",onDown,{passive:true});
     window.addEventListener("pointermove",onMove,{passive:true});
     return ()=>{
       window.removeEventListener("resize",resize);
-      window.removeEventListener("pointerdown",onDown);
       window.removeEventListener("pointermove",onMove);
       cancelAnimationFrame(raf);
     };
