@@ -4,7 +4,20 @@ const TOKEN = process.env.TELEGRAM_BOT_TOKEN;
 const CHAT_ID = process.env.TELEGRAM_CHAT_ID;
 const PORT = Number(process.env.PORT || 3000);
 const OWNER_TELEGRAM_ID = String(process.env.OWNER_TELEGRAM_ID || CHAT_ID);
-const DASHBOARD_API_URL = (process.env.DASHBOARD_API_URL || "https://madara-forex-signals-gqd6b9flp-keli-leli.vercel.app").replace(/\/$/, "");
+const DEFAULT_DASHBOARD_URL = "https://madara-forex-signals-gqd6b9flp-keli-leli.vercel.app";
+function resolveDashboardOrigin(value) {
+  const raw = String(value || DEFAULT_DASHBOARD_URL).trim();
+  const candidate = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+  try {
+    const parsed = new URL(candidate);
+    if (!["http:", "https:"].includes(parsed.protocol) || !parsed.hostname) throw new Error("Unsupported dashboard URL");
+    return parsed.origin;
+  } catch {
+    console.error("Invalid DASHBOARD_API_URL; using the configured production dashboard origin.");
+    return DEFAULT_DASHBOARD_URL;
+  }
+}
+const DASHBOARD_API_URL = resolveDashboardOrigin(process.env.DASHBOARD_API_URL);
 const POLL_INTERVAL_MS = Math.max(2000, Number(process.env.POLL_INTERVAL_MS || 2000));
 
 if (!TOKEN || !CHAT_ID) {
