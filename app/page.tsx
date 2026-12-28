@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Activity, ArrowDownRight, ArrowUpRight, CandlestickChart, CircleDot, Clock3, Gauge, RefreshCw, ShieldCheck, Signal, Wifi } from "lucide-react";
 import { HubConnectionBuilder, LogLevel } from "@microsoft/signalr";
 import AdvancedPanel from "./components/advanced-panel";
@@ -90,6 +90,8 @@ export default function Home() {
   const [lastRefresh, setLastRefresh] = useState("");
   const [streamStatus, setStreamStatus] = useState("CONNECTING");
   const [liveTick, setLiveTick] = useState<{ mid: number; bid: number; ask: number; dayDiffPercent: number; timestamp: string } | null>(null);
+  const lastStreamTickAt = useRef(0);
+  const fallbackInFlight = useRef(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -121,6 +123,7 @@ export default function Home() {
 
     connection.on("ReceiveTick", (tick: any) => {
       if (!active || tick?.symbol !== "XAUUSD" || !Number.isFinite(Number(tick.mid))) return;
+      lastStreamTickAt.current = Date.now();
       const price = Number(tick.mid);
       const bid = Number(tick.bid);
       const ask = Number(tick.ask);
@@ -165,6 +168,44 @@ export default function Home() {
 
     refresh();
     const refreshTimer = window.setInterval(refresh, 60_000);
+
+    // SignalR ticks update the price immediately. If no tick arrives for 1.5s,
+    // use a lightweight no-cache quote request once per second as a fallback.
+    lastStreamTickAt.current = Date.now() - 1500;
+    const quoteFallbackTimer = window.setInterval(async () => {
+      if (Date.now() - lastStreamTickAt.current < 1500 || fallbackInFlight.current) return;
+      fallbackInFlight.current = true;
+      try {
+        const response = await fetch("/api/quote", { cache: "no-store" });
+        const quote = await response.json();
+        if (!response.ok) throw new Error(quote.error || "Live quote fallback unavailable");
+        const price = Number(quote.mid);
+        const bid = Number(quote.bid);
+        const ask = Number(quote.ask);
+        if (!Number.isFinite(price) || !Number.isFinite(bid) || !Number.isFinite(ask)) return;
+        const receivedAt = quote.timestamp || new Date().toISOString();
+        const dayDiffPercent = Number(quote.dayDiffPercent ?? 0);
+        setLiveTick({ mid: price, bid, ask, dayDiffPercent, timestamp: receivedAt });
+        setMarket(current => current ? {
+          ...current,
+          ...evaluateLiveSignal(current, price, bid, ask),
+          price, bid, ask, spread: ask - bid,
+          change: price * dayDiffPercent / 100,
+          changePercent: dayDiffPercent,
+          updatedAt: receivedAt,
+          quoteAgeSeconds: Number(quote.quoteAgeSeconds ?? 0),
+          marketState: quote.marketState || "unknown",
+          source: "Biquote · REST live fallback"
+        } : current);
+        setStreamStatus("REST FALLBACK");
+        setLastRefresh(new Date().toLocaleTimeString());
+        setError("");
+      } catch {
+        // Keep the last verified quote visible while SignalR reconnects.
+      } finally {
+        fallbackInFlight.current = false;
+      }
+    }, 1000);
     connection.start()
       .then(async () => {
         if (!active) return;
@@ -185,6 +226,7 @@ export default function Home() {
     return () => {
       active = false;
       window.clearInterval(refreshTimer);
+      window.clearInterval(quoteFallbackTimer);
       connection.stop();
     };
   }, [refresh]);
