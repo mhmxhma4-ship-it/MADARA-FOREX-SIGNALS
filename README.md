@@ -8,6 +8,7 @@ Mobile-first XAUUSD market dashboard built with Next.js.
 - 5-minute OHLC candles from Biquote for charting and technical analysis
 - REST quote request uses `allowStale=false` so an old quote is not presented as live
 - Automatic SignalR reconnect and resubscription
+- A lightweight 1-second REST quote fallback activates only when no SignalR tick arrives for 1.5 seconds
 
 Biquote documents a 15,000 REST requests/minute/IP anonymous quota. Its SignalR tick stream is documented as not counting against that REST limit. The service and upstream market feed can still have outages, market closures, latency, or changes in availability. Quotes are indicative MT5/CFD prices, not exchange-official prices. Confirm prices and spread with your broker.
 
