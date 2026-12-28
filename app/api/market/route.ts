@@ -157,22 +157,27 @@ export async function GET() {
     const bearish1h = trend1hFast < trend1hSlow;
     const spread = ask - bid;
     const spreadTooHigh = volatility > 0 && spread > volatility * 0.2;
-    // Use either higher timeframe as confirmation instead of demanding both.
-    // Wider RSI bands preserve strong continuation moves without removing momentum checks.
-    const bullishAlignment = bullish15m || bullish1h;
-    const bearishAlignment = bearish15m || bearish1h;
+    // Conservative confirmation: both higher timeframes must agree.
+    // Require a complete EMA trend stack, directional momentum and avoid chasing an extended move.
+    const bullishAlignment = bullish15m && bullish1h;
+    const bearishAlignment = bearish15m && bearish1h;
     const priorRange = candles.slice(-13, -1);
     const priorResistance = priorRange.length ? Math.max(...priorRange.map(c => c.high)) : 0;
     const priorSupport = priorRange.length ? Math.min(...priorRange.map(c => c.low)) : 0;
-    const bullishContinuation = price > longTerm && fast > medium && bullishAlignment && momentum >= 48 && momentum <= 85;
-    const bearishContinuation = price < longTerm && fast < medium && bearishAlignment && momentum >= 15 && momentum <= 52;
-    const bullishBreakout = priorResistance > 0 && price > priorResistance && price > longTerm && fast >= medium && bullishAlignment && momentum >= 50 && momentum <= 85;
-    const bearishBreakout = priorSupport > 0 && price < priorSupport && price < longTerm && fast <= medium && bearishAlignment && momentum >= 15 && momentum <= 50;
+    const bullishTrend = price > longTerm && fast > medium && medium > slow && slow > longTerm;
+    const bearishTrend = price < longTerm && fast < medium && medium < slow && slow < longTerm;
+    const notOverextended = Math.abs(price - medium) <= volatility * 1.8;
+    const bullishContinuation = bullishTrend && bullishAlignment && momentum >= 52 && momentum <= 68 && notOverextended;
+    const bearishContinuation = bearishTrend && bearishAlignment && momentum >= 32 && momentum <= 48 && notOverextended;
+    const bullishBreakout = priorResistance > 0 && price > priorResistance && bullishTrend && bullishAlignment && momentum >= 52 && momentum <= 68 && notOverextended;
+    const bearishBreakout = priorSupport > 0 && price < priorSupport && bearishTrend && bearishAlignment && momentum >= 32 && momentum <= 48 && notOverextended;
     const bullish = !spreadTooHigh && (bullishContinuation || bullishBreakout);
     const bearish = !spreadTooHigh && (bearishContinuation || bearishBreakout);
     const technicalSignal = bullish ? "BUY" : bearish ? "SELL" : "WAIT";
     const signal = newsGuard.blocked ? "WAIT" : technicalSignal;
-    const confidence = signal === "WAIT" ? 0 : Math.min(90, Math.round(60 + Math.min(20, Math.abs(fast - medium) / Math.max(volatility, 0.01) * 5) + Math.abs(momentum - 50) * 0.4));
+    const momentumQuality = signal === "BUY" ? 10 - Math.abs(momentum - 60) * 0.5 : signal === "SELL" ? 10 - Math.abs(momentum - 40) * 0.5 : 0;
+    const trendSeparation = Math.min(15, Math.abs(fast - medium) / Math.max(volatility, 0.01) * 8);
+    const confidence = signal === "WAIT" ? 0 : Math.max(70, Math.min(95, Math.round(70 + trendSeparation + Math.max(0, momentumQuality))));
     const recent = candles.slice(-60);
     const range = recent.slice(-12);
     const support = Math.min(...range.map(c => c.low));
