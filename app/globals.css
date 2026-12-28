@@ -114,9 +114,3 @@ button:active,.icon-btn:active,.journal-clear:active{transform:translateY(1px);f
 }
 
 
-/* Madara hero layout — global dashboard selectors */
-.hero{position:relative;overflow:hidden}
-.hero-copy{position:relative;z-index:2;max-width:45%}
-.hero-meta{position:relative;z-index:2}
-@media(max-width:850px){.hero-copy{max-width:45%}}
-@media(max-width:540px){.hero-copy{max-width:70%}.hero h1{font-size:clamp(28px,8vw,38px)}.hero p{max-width:220px;font-size:11px}}
