@@ -6,7 +6,6 @@ import { HubConnectionBuilder, LogLevel } from "@microsoft/signalr";
 import AdvancedPanel from "./components/advanced-panel";
 import MatrixRain from "./components/matrix-rain";
 import TouchFx from "./components/touch-fx";
-import MadaraHero from "./components/madara-hero";
 
 type Candle = { time: number; open: number; high: number; low: number; close: number };
 type Market = {
@@ -255,9 +254,8 @@ export default function Home() {
     </header>
 
     <section className="hero">
-      <div className="hero-copy"><div className="eyebrow"><span className="eyebrow-line" /> GOLD MARKET TERMINAL <span className="live-pill"><i /> LIVE</span></div>
+      <div><div className="eyebrow"><span className="eyebrow-line" /> GOLD MARKET TERMINAL <span className="live-pill"><i /> LIVE</span></div>
         <h1>Gold, in <em>focus.</em></h1><p>Real-time XAUUSD monitoring and rule-based technical signals.</p></div>
-      <MadaraHero />
       <div className="hero-meta"><span><Clock3 size={14} /> LIVE STREAM · WEBSOCKET</span><span><Wifi size={14} /> {lastRefresh ? `UPDATED ${lastRefresh}` : "CONNECTING..."}</span></div>
     </section>
 
