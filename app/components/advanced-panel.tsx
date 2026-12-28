@@ -152,7 +152,7 @@ export default function AdvancedPanel({ market }: Props) {
       </article>
       <article className="panel advanced-card journal-card">
         <div className="advanced-card-title"><BookOpen size={16}/> SIGNAL JOURNAL <span className="journal-count">{journal.length} entries</span></div>
-        {journal.length ? journal.slice(0, 8).map(item => <div className="journal-row" key={item.key}><strong className={item.signal === "BUY" ? "positive" : "negative"}>{item.signal}</strong><span>{fmt(item.price)}</span><span>{item.confidence}%</span><time>{new Date(item.time).toLocaleString()}</time></div>) : <p className="advanced-note">Journal do te regjistroje sinjalet e konfirmuara kur te kete te dhena live.</p>}
+        {journal.length ? journal.slice(0, 8).map(item => <div className="journal-row" key={item.key}><strong className={item.signal === "BUY" ? "positive" : "negative"}>{item.signal}</strong><span>{fmt(item.price)}</span><span>RULES PASS</span><time>{new Date(item.time).toLocaleString()}</time></div>) : <p className="advanced-note">Journal do te regjistroje sinjalet e konfirmuara kur te kete te dhena live.</p>}
         <button className="journal-clear" onClick={() => { setJournal([]); try { localStorage.removeItem("madara-gold-journal"); } catch {} }}>Clear journal</button>
       </article>
     </div>
