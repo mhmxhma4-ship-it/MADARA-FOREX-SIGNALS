@@ -25,11 +25,11 @@ export default function TouchFx() {
       ctx.setTransform(dpr,0,0,dpr,0,0);
     };
     const burst = (x:number,y:number, strong:boolean) => {
-      const count = strong ? 24 : 5;
+      const count = strong ? 24 : 9;
       for(let i=0;i<count;i++){
         const angle = Math.PI*2*i/count + Math.random()*.25;
-        const speed = strong ? 1.1+Math.random()*3.2 : .35+Math.random()*1.1;
-        particles.push({x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:1,size:strong?1+Math.random()*2.2:1+Math.random()});
+        const speed = strong ? 1.1+Math.random()*3.2 : .25+Math.random()*1.25;
+        particles.push({x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:strong?1:.82,size:strong?1+Math.random()*2.2:1+Math.random()*1.4});
       }
       if(strong) rings.push({x,y,r:2,life:1,max:42+Math.random()*24});
       if(particles.length>220) particles=particles.slice(-220);
@@ -58,9 +58,9 @@ export default function TouchFx() {
     };
     const onDown=(event:PointerEvent)=>{ if(reduceMotion)return; burst(event.clientX,event.clientY,true); };
     const onMove=(event:PointerEvent)=>{
-      if(reduceMotion || event.pointerType==="touch") return;
+      if(reduceMotion) return;
       const now=performance.now();
-      if(now-lastTrail<24)return;
+      if(now-lastTrail<12)return;
       lastTrail=now; burst(event.clientX,event.clientY,false);
     };
     resize();
