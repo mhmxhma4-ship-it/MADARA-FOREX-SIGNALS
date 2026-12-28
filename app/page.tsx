@@ -205,7 +205,7 @@ export default function Home() {
       } finally {
         fallbackInFlight.current = false;
       }
-    }, 1000);
+    }, 500);
     connection.start()
       .then(async () => {
         if (!active) return;
