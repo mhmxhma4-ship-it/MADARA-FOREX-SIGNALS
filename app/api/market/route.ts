@@ -157,8 +157,19 @@ export async function GET() {
     const bearish1h = trend1hFast < trend1hSlow;
     const spread = ask - bid;
     const spreadTooHigh = volatility > 0 && spread > volatility * 0.2;
-    const bullish = !spreadTooHigh && fast > medium && price > longTerm && momentum >= 52 && momentum < 70 && bullish15m && bullish1h;
-    const bearish = !spreadTooHigh && fast < medium && price < longTerm && momentum <= 48 && momentum > 30 && bearish15m && bearish1h;
+    // Use either higher timeframe as confirmation instead of demanding both.
+    // Wider RSI bands preserve strong continuation moves without removing momentum checks.
+    const bullishAlignment = bullish15m || bullish1h;
+    const bearishAlignment = bearish15m || bearish1h;
+    const priorRange = candles.slice(-13, -1);
+    const priorResistance = priorRange.length ? Math.max(...priorRange.map(c => c.high)) : 0;
+    const priorSupport = priorRange.length ? Math.min(...priorRange.map(c => c.low)) : 0;
+    const bullishContinuation = price > longTerm && fast > medium && bullishAlignment && momentum >= 48 && momentum <= 85;
+    const bearishContinuation = price < longTerm && fast < medium && bearishAlignment && momentum >= 15 && momentum <= 52;
+    const bullishBreakout = priorResistance > 0 && price > priorResistance && price > longTerm && fast >= medium && bullishAlignment && momentum >= 50 && momentum <= 85;
+    const bearishBreakout = priorSupport > 0 && price < priorSupport && price < longTerm && fast <= medium && bearishAlignment && momentum >= 15 && momentum <= 50;
+    const bullish = !spreadTooHigh && (bullishContinuation || bullishBreakout);
+    const bearish = !spreadTooHigh && (bearishContinuation || bearishBreakout);
     const technicalSignal = bullish ? "BUY" : bearish ? "SELL" : "WAIT";
     const signal = newsGuard.blocked ? "WAIT" : technicalSignal;
     const confidence = signal === "WAIT" ? 0 : Math.min(90, Math.round(60 + Math.min(20, Math.abs(fast - medium) / Math.max(volatility, 0.01) * 5) + Math.abs(momentum - 50) * 0.4));
