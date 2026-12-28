@@ -4,8 +4,8 @@ const TOKEN = process.env.TELEGRAM_BOT_TOKEN;
 const CHAT_ID = process.env.TELEGRAM_CHAT_ID;
 const PORT = Number(process.env.PORT || 3000);
 const OWNER_TELEGRAM_ID = String(process.env.OWNER_TELEGRAM_ID || CHAT_ID);
-const DASHBOARD_API_URL = (process.env.DASHBOARD_API_URL || "https://madara-forex-signals-ei7ab205u-keli-leli.vercel.app").replace(/\/$/, "");
-const POLL_INTERVAL_MS = Math.max(2000, Number(process.env.POLL_INTERVAL_MS || 5000));
+const DASHBOARD_API_URL = (process.env.DASHBOARD_API_URL || "https://madara-forex-signals-gqd6b9flp-keli-leli.vercel.app").replace(/\/$/, "");
+const POLL_INTERVAL_MS = Math.max(2000, Number(process.env.POLL_INTERVAL_MS || 2000));
 
 if (!TOKEN || !CHAT_ID) {
   console.error("Missing TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID");
